@@ -1,5 +1,6 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
+  var VERSION = '2026-11-29.4';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
@@ -117,5 +118,37 @@
     else if (cache && Date.now() - cache > 20 * 60000 && !document.querySelector('video[src], video.actif')) location.reload();
   });
 
-  window.LM = { api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto };
+  // Mises à jour : compare la version de cette page avec version.json sur le serveur.
+  // mode 'banniere' (Direction) : bandeau avec un bouton « Mettre à jour ».
+  // mode 'auto' (ouvriers, téléphone bureau) : recharge tout seul dès que peutRecharger() dit oui.
+  function nouvelleVersion() {
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (j) { return j && j.v && j.v !== VERSION ? j.v : ''; }, function () { return ''; });
+  }
+  function mettreAJour() {
+    var u = location.pathname + '?maj=' + Date.now() + location.hash;
+    location.replace(u);
+  }
+  function surveillerVersion(mode, peutRecharger) {
+    function verifier() {
+      nouvelleVersion().then(function (v) {
+        if (!v) return;
+        if (mode === 'auto') {
+          var essai = setInterval(function () { if (!peutRecharger || peutRecharger()) { clearInterval(essai); mettreAJour(); } }, 5000);
+          return;
+        }
+        if (document.getElementById('bandeauMaj')) return;
+        var b = document.createElement('div'); b.id = 'bandeauMaj'; b.className = 'bandeau-maj';
+        b.appendChild(document.createTextNode('Nouvelle version de l\'app disponible.'));
+        var bt = document.createElement('button'); bt.textContent = 'Mettre à jour'; bt.addEventListener('click', mettreAJour);
+        b.appendChild(bt);
+        document.body.insertBefore(b, document.body.firstChild.nextSibling);
+      });
+    }
+    verifier();
+    setInterval(verifier, 30 * 60000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifier(); });
+  }
+
+  window.LM = { VERSION: VERSION, nouvelleVersion: nouvelleVersion, mettreAJour: mettreAJour, surveillerVersion: surveillerVersion, api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto };
 })();

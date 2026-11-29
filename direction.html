@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=3">
-<link rel="stylesheet" href="assets/app.css?v=3">
+<link rel="stylesheet" href="assets/icones.css?v=4">
+<link rel="stylesheet" href="assets/app.css?v=4">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -195,10 +195,16 @@
         <p class="doux" id="compteSites"></p>
         <button class="btn clair" id="deconnexion" style="max-width:360px"><i class="ti ti-logout" aria-hidden="true"></i>Retirer mon nom de ce téléphone</button>
       </div>
+      <div class="carte" style="max-width:640px">
+        <h2>Version de l'app</h2>
+        <p class="doux">Version installée : <b id="versionApp"></b></p>
+        <button class="btn clair" id="verifMaj" style="max-width:360px"><i class="ti ti-refresh" aria-hidden="true"></i>Vérifier les mises à jour</button>
+        <div class="msg" id="mMaj"></div>
+      </div>
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=3"></script>
+<script src="assets/app.js?v=4"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -539,6 +545,15 @@
     });
   });
 
+  $('versionApp').textContent = LM.VERSION;
+  $('verifMaj').addEventListener('click', function () {
+    msg($('mMaj'), 'Vérification…', 'info');
+    LM.nouvelleVersion().then(function (v) {
+      if (v) { msg($('mMaj'), 'Nouvelle version trouvée. Mise à jour…', 'ok'); setTimeout(LM.mettreAJour, 600); }
+      else msg($('mMaj'), 'L\'app est à jour.', 'ok');
+    });
+  });
+  LM.surveillerVersion('banniere');
   $('deconnexion').addEventListener('click', function () {
     if (!window.confirm('Retirer votre nom de ce téléphone ? Il faudra retaper matricule et code.')) return;
     LM.garder(CLE, ''); location.hash = ''; location.reload();

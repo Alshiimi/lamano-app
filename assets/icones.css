@@ -1,4 +1,4 @@
-@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("icones.woff2?v=2") format("woff2")}.ti{font-family:"tabler-icons"!important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("icones.woff2?v=4") format("woff2")}.ti{font-family:"tabler-icons"!important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .ti-calendar-off:before{content:"\ee1f"}
 .ti-calendar-stats:before{content:"\ee20"}
 .ti-camera:before{content:"\ea54"}
@@ -23,6 +23,7 @@
 .ti-plane:before{content:"\eb6f"}
 .ti-progress-check:before{content:"\fa09"}
 .ti-qrcode:before{content:"\eb11"}
+.ti-refresh:before{content:"\eb13"}
 .ti-settings:before{content:"\eb20"}
 .ti-sun:before{content:"\eb30"}
 .ti-tags:before{content:"\ef86"}
