@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
-<header class="tete"><div class="dans"><img class="logo" src="assets/logo-kinshasa.png" alt="LaMano Kinshasa"><span class="qui" id="qui"></span></div></header>
+<header class="tete"><div class="dans"><img class="logo" id="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui"></span></div></header>
 <main>
   <div class="horloge" id="horloge">--:--</div>
   <div class="date" id="date"></div>
@@ -71,6 +71,12 @@
   var Q = (new URLSearchParams(location.search).get('q') || '').replace(/[^A-Za-z0-9]/g, '');
   var etat = null, scanner = null;
   LM.horloge('horloge', 'date');
+  var LOGOS = { KIN: ['assets/logo-kinshasa.png', 'LaMano Kinshasa'], GOM: ['assets/logo-goma.png', 'LaMano Goma'] };
+  function logoSite() {
+    var site = (LM.lire(CLE).split(':')[0] || ''), l = LOGOS[site] || ['assets/logo.png', 'LaMano'];
+    if ($('logo').getAttribute('src') !== l[0]) { $('logo').src = l[0]; $('logo').alt = l[1]; }
+  }
+  logoSite();
 
   function montrer(id) { ['chargement', 'connexion', 'principal', 'resultat'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
 
@@ -86,7 +92,7 @@
     if (r.qr) $('lieuNom').textContent = r.qr.libelle;
     if (r.appareilInconnu) LM.garder(CLE, '');
     if (!r.user) { montrer('connexion'); if (r.erreur) LM.msg($('msgConnexion'), r.erreur, 'err'); return; }
-    viderFile();
+    viderFile(); logoSite();
     var u = r.user;
     montrer('principal');
     $('qui').textContent = u.matricule;

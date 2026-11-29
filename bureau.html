@@ -19,7 +19,7 @@
 </style>
 </head>
 <body>
-<header class="tete"><div class="dans"><img class="logo" src="assets/logo-kinshasa.png" alt="LaMano Kinshasa"><span class="qui" id="hLieu">Téléphone bureau</span></div></header>
+<header class="tete"><div class="dans"><img class="logo" id="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="hLieu">Téléphone bureau</span></div></header>
 <main>
   <section id="e-charge" class="carte" style="margin-top:14px">Chargement…</section>
 
@@ -124,7 +124,11 @@
       }, function () {});
     }, 4000);
   }
-  function actif(r) { $('hLieu').textContent = r.nom + ' · ' + r.lieu; accueil(); suivrePosition(); }
+  function actif(r) {
+    var l = { Kinshasa: ['assets/logo-kinshasa.png', 'LaMano Kinshasa'], Goma: ['assets/logo-goma.png', 'LaMano Goma'] }[r.site];
+    if (l) { $('logo').src = l[0]; $('logo').alt = l[1]; }
+    $('hLieu').textContent = r.nom + ' · ' + r.lieu; accueil(); suivrePosition();
+  }
 
   /* Accueil et position */
   function accueil() { clearTimeout(minuterie); ident = null; occupe = false; $('cMat').value = ''; $('cPin').value = ''; $('photo').value = ''; ecran('accueil'); }
