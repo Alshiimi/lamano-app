@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=9">
-<link rel="stylesheet" href="assets/app.css?v=9">
+<link rel="stylesheet" href="assets/icones.css?v=10">
+<link rel="stylesheet" href="assets/app.css?v=10">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -137,9 +137,16 @@
       <p class="doux" style="margin-top:12px">Dans Odoo, le menu « App LaMano » ramène ici.</p>
     </div>
     <div data-vue="commandes" class="hidden">
-      <div class="tuiles">
-        <a class="tuile" href="https://docs.google.com/forms/d/1x7P0Vj04rhRl5PeGU7YTyHc5fuoHUnP9oP7xfZmj53Q/viewform" target="_blank" rel="noopener"><i class="ti ti-progress-check" aria-hidden="true"></i><b>Changer le statut d'une commande<span class="bientot">formulaire</span></b><span>En attendant l'écran dans l'app.</span></a>
+      <div class="barre">
+        <input id="cmRech" type="search" placeholder="Client, commande, n° Odoo" autocomplete="off" aria-label="Chercher une commande">
+        <button class="btn petit clair" id="cmActu" aria-label="Actualiser"><i class="ti ti-refresh" aria-hidden="true"></i></button>
       </div>
+      <div class="filtres" id="cmFiltres" role="tablist">
+        <button data-f="cours" class="on">En cours<span></span></button><button data-f="devis">Devis<span></span></button><button data-f="finies">Terminées<span></span></button>
+      </div>
+      <div class="msg" id="mCmd"></div>
+      <div id="cmListe"><p class="vide">Chargement…</p></div>
+      <datalist id="cmEmpl"></datalist>
     </div>
     <div data-vue="besoins" class="hidden">
       <div class="tuiles">
@@ -255,11 +262,11 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=9"></script>
+<script src="assets/app.js?v=10"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
-  var D = null, decisions = {};
+  var D = null, decisions = {}, DERNIER = {};
   var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'paie'], reglages: ['bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
@@ -274,7 +281,9 @@
   function aller(espace, sous) {
     if (!ESPACES[espace]) espace = 'accueil';
     var liste = ESPACES[espace];
+    if (!sous) sous = DERNIER[espace]; // on revient sur le dernier sous-onglet ouvert de cet espace
     if (liste.length && liste.indexOf(sous) < 0) sous = liste[0];
+    DERNIER[espace] = sous;
     document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.e === espace); });
     Object.keys(ESPACES).forEach(function (e) { $('e-' + e).classList.toggle('hidden', e !== espace); });
     if (liste.length) {
@@ -284,6 +293,7 @@
     }
     if (sous === 'histo' && !$('hCorps').children.length) historique();
     if (sous === 'caisse' && D) chargerCaisse(caCharge ? $('caMois').value : '');
+    if (sous === 'commandes' && D) chargerCommandes();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -384,6 +394,124 @@
     if (document.visibilityState === 'visible' && D && caCharge && !$('e-argent').classList.contains('hidden') && !document.querySelector('[data-vue="caisse"]').classList.contains('hidden')) chargerCaisse($('caMois').value);
   });
 
+  /* ATELIER : commandes (Journal des commandes du fichier Coût de production) */
+  var CM = { data: null, filtre: 'cours', ouvert: '' };
+  function cmGroupe(c) {
+    var st = (CM.data.statuts.filter(function (s) { return s.nom === c.statut; })[0]) || null;
+    if (st && st.fini) return 'finies';
+    if (!c.statut || /^devis/i.test(c.statut)) return 'devis';
+    return 'cours';
+  }
+  function cmRang(c) { var i = CM.data.statuts.map(function (s) { return s.nom; }).indexOf(c.statut); return i < 0 ? -1 : i; }
+  function cmDate(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: d.slice(0, 4) === D.jour.date.slice(0, 4) ? undefined : 'numeric' }) : ''; }
+  function chargerCommandes() {
+    if (!CM.data) { $('cmListe').innerHTML = ''; $('cmListe').appendChild(el('p', 'Chargement…', 'vide')); }
+    appel('dirCommandes', D.site, function (e) { msg($('mCmd'), e, 'err'); }, function (r) {
+      msg($('mCmd'), ''); CM.data = r;
+      var dl = $('cmEmpl'); dl.innerHTML = ''; r.emplacements.forEach(function (x) { dl.appendChild(new Option(x)); });
+      afficherCommandes();
+    });
+  }
+  function afficherCommandes() {
+    var r = CM.data; if (!r) return;
+    var q = $('cmRech').value.trim().toLowerCase();
+    var compte = { cours: 0, devis: 0, finies: 0 };
+    var liste = r.commandes.filter(function (c) {
+      var g = cmGroupe(c); compte[g]++;
+      if (q) return (c.nom + ' ' + c.client + ' ' + c.odoo + ' ' + c.statut).toLowerCase().indexOf(q) >= 0;
+      return g === CM.filtre;
+    });
+    document.querySelectorAll('#cmFiltres button').forEach(function (b) { b.classList.toggle('on', !q && b.dataset.f === CM.filtre); b.querySelector('span').textContent = compte[b.dataset.f]; });
+    liste.sort(function (a, b) {
+      if (!q && CM.filtre === 'cours' && cmRang(a) !== cmRang(b)) return cmRang(b) - cmRang(a); // le plus proche de la livraison d'abord
+      return (b.date || '').localeCompare(a.date || '');
+    });
+    var box = $('cmListe'); box.innerHTML = '';
+    if (!liste.length) { box.appendChild(el('p', q ? 'Aucune commande ne correspond.' : (CM.filtre === 'cours' ? 'Aucune commande en cours.' : 'Rien ici.'), 'vide')); return; }
+    liste.forEach(function (c) { box.appendChild(carteCommande(c)); });
+  }
+  function carteCommande(c) {
+    var g = cmGroupe(c), st = CM.data.statuts.filter(function (s) { return s.nom === c.statut; })[0];
+    var carte = el('div', '', 'cmd' + (c.type === 'Interne' ? ' interne' : ''));
+    var h = el('button', '', 'cmd-h'); h.type = 'button'; h.setAttribute('aria-expanded', CM.ouvert === c.nom ? 'true' : 'false');
+    var g1 = el('div', '', 'cmd-titre');
+    g1.appendChild(el('b', c.nom));
+    g1.appendChild(el('span', [c.type !== 'Client' ? c.type : '', c.odoo, g !== 'devis' && c.emplacement ? c.emplacement : '', cmDate(c.date)].filter(Boolean).join(' · '), 'doux'));
+    h.appendChild(g1);
+    var tg = el('span', c.statut || 'Prix donné', 'tag ' + (st && st.couleur ? '' : 't-gr'));
+    if (st && st.couleur) tg.style.background = st.couleur;
+    h.appendChild(tg);
+    carte.appendChild(h);
+    if (c.prix > 0 || c.paye > 0) {
+      var pay = el('div', '', 'cmd-pay');
+      if (g === 'devis' && !c.paye) pay.appendChild(el('span', (c.prixPratique ? 'Prix ' : 'Prix affiché ') + argent$(c.prix) + ' $', 'doux'));
+      else {
+        var pct = c.prix > 0 ? Math.min(100, Math.round(c.paye / c.prix * 100)) : 0;
+        var bar = el('div', '', 'jauge'); var fill = el('i'); fill.style.width = (c.soldee ? 100 : pct) + '%'; bar.appendChild(fill); pay.appendChild(bar);
+        var ligne = el('div', '', 'cmd-pay-l');
+        ligne.appendChild(el('span', 'Payé ' + argent$(c.paye) + ' $' + (c.prix ? ' sur ' + argent$(c.prix) + ' $' : ''), 'doux'));
+        if (c.soldee || (c.prix && c.paye >= c.prix)) ligne.appendChild(el('b', 'Soldée', 'c-ok'));
+        else if (c.prix) ligne.appendChild(el('b', 'Reste ' + argent$(c.prix - c.paye) + ' $', c.statut && /livr/i.test(c.statut) ? 'c-rouge' : ''));
+        pay.appendChild(ligne);
+      }
+      carte.appendChild(pay);
+    }
+    var det = el('div', '', 'cmd-detail' + (CM.ouvert === c.nom ? '' : ' hidden'));
+    var gr = el('div', '', 'grille');
+    function champ(lib, node) { var d = el('div'); var l = el('label', lib); d.appendChild(l); d.appendChild(node); gr.appendChild(d); return node; }
+    var sSel = document.createElement('select');
+    if (!c.statut) sSel.appendChild(new Option('Prix donné (pas de statut)', ''));
+    CM.data.statuts.forEach(function (s) { sSel.appendChild(new Option(s.nom, s.nom)); });
+    sSel.value = c.statut; champ('Statut', sSel);
+    var eIn = document.createElement('input'); eIn.setAttribute('list', 'cmEmpl'); eIn.value = c.emplacement; eIn.placeholder = 'Atelier'; champ('Emplacement', eIn);
+    var oIn = document.createElement('input'); oIn.value = c.odoo; oIn.placeholder = 'S00012'; oIn.autocomplete = 'off'; champ('N° commande Odoo', oIn);
+    var nIn = document.createElement('input'); nIn.value = c.notes; nIn.autocomplete = 'off'; champ('Notes', nIn);
+    det.appendChild(gr);
+    var actions = el('div', '', 'barre');
+    var enr = el('button', '', 'btn petit'); enr.type = 'button'; enr.appendChild(LM.icone('check')); enr.appendChild(document.createTextNode('Enregistrer')); actions.appendChild(enr);
+    if (c.type !== 'Interne' && !c.soldee) {
+      var enc = el('button', '', 'btn petit clair'); enc.type = 'button'; enc.appendChild(LM.icone('plus')); enc.appendChild(document.createTextNode('Encaisser un paiement')); actions.appendChild(enc);
+      enc.addEventListener('click', function () {
+        var solde = /livr/i.test(c.statut) && c.paye > 0;
+        aller('argent', 'caisse');
+        bnOuvrir({ registre: 'Caisse', sens: 'Entrée', categorie: solde ? 'Solde client (livraison)' : 'Acomptes clients', commande: c.nom, tiers: c.client,
+          designation: (solde ? 'Solde ' : 'Acompte ') + c.nom, montant: solde && c.prix > c.paye ? String(Math.round((c.prix - c.paye) * 100) / 100) : '' });
+      });
+    }
+    det.appendChild(actions);
+    var m = el('div', '', 'msg'); det.appendChild(m);
+    carte.appendChild(det);
+    h.addEventListener('click', function () {
+      var ouvrir = det.classList.contains('hidden');
+      document.querySelectorAll('#cmListe .cmd-detail').forEach(function (x) { x.classList.add('hidden'); });
+      document.querySelectorAll('#cmListe .cmd-h').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); });
+      det.classList.toggle('hidden', !ouvrir); h.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+      CM.ouvert = ouvrir ? c.nom : '';
+    });
+    enr.addEventListener('click', function () {
+      enr.disabled = true; msg(m, 'Enregistrement…', 'info');
+      appel('dirCommandeMaj', D.site, { nom: c.nom, statut: sSel.value, emplacement: eIn.value, odoo: oIn.value, notes: nIn.value },
+        function (e) { enr.disabled = false; msg(m, e, 'err'); },
+        function (r) {
+          enr.disabled = false;
+          var i = CM.data.commandes.map(function (x) { return x.nom; }).indexOf(c.nom);
+          if (i >= 0) CM.data.commandes[i] = r.commande;
+          if (!r.modifie) { msg(m, 'Rien n\'a changé.', 'info'); return; }
+          var nouveauGroupe = cmGroupe(r.commande), noms = { cours: 'En cours', devis: 'Devis', finies: 'Terminées' };
+          CM.ouvert = '';
+          afficherCommandes();
+          msg($('mCmd'), 'Enregistré : ' + c.nom + (nouveauGroupe !== cmGroupe(c) && !$('cmRech').value.trim() ? ', maintenant dans « ' + noms[nouveauGroupe] + ' »' : '') + '.', 'ok');
+          setTimeout(function () { msg($('mCmd'), ''); }, 6000);
+        });
+    });
+    return carte;
+  }
+  document.querySelectorAll('#cmFiltres button').forEach(function (b) {
+    b.addEventListener('click', function () { CM.filtre = b.dataset.f; $('cmRech').value = ''; afficherCommandes(); });
+  });
+  $('cmRech').addEventListener('input', afficherCommandes);
+  $('cmActu').addEventListener('click', chargerCommandes);
+
   /* ARGENT : saisie d'un bon (transmis au script Comptabilité, qui numérote, écrit et prévient Telegram) */
   var BN = { prep: null, reg: '', sens: '', dev: 'USD', envoi: false };
   function bnChoix(id, v) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); }); }
@@ -430,22 +558,31 @@
     $('bnGo').disabled = !pret;
     $('bnGoTxt').textContent = BN.envoi ? 'Enregistrement…' : (BN.sens && m >= 1 ? 'Enregistrer ' + (BN.sens === 'Entrée' ? 'l\'entrée' : 'la sortie') + ' de ' + argent$(m) + (BN.dev === 'CDF' ? ' FC' : ' $') : 'Enregistrer le bon');
   }
-  function bnOuvrir() {
-    BN.prep = null; BN.reg = caReg; BN.sens = ''; BN.dev = 'USD'; BN.envoi = false;
+  function bnOuvrir(pref) {
+    pref = pref && pref.sens ? pref : null;
+    BN.prep = null; BN.reg = pref ? pref.registre : caReg; BN.sens = pref ? pref.sens : ''; BN.dev = 'USD'; BN.envoi = false;
     ['bnNum', 'bnMontant', 'bnChange', 'bnTiers', 'bnDes'].forEach(function (i) { $(i).value = ''; });
     $('bnBlocNum').classList.add('hidden'); $('bnNumAutre').classList.remove('hidden');
     $('bnCat').dataset.pour = ''; $('bnCmd').dataset.pour = '';
     $('bnDate').value = D.jour.date; $('bnDate').max = D.jour.date;
-    bnChoix('bnReg', BN.reg); bnChoix('bnSens', '');
+    bnChoix('bnReg', BN.reg); bnChoix('bnSens', BN.sens);
     $('bnForm').classList.remove('hidden'); $('bnFait').classList.add('hidden'); $('bnCarte').classList.remove('hidden');
     msg($('mBon'), 'Préparation du bon…', 'info');
     bnMaj();
     $('bnCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('bnSecours').classList.add('hidden');
-    appel('dirBonPrep', D.site, function (e) { msg($('mBon'), e, 'err'); $('bnSecours').classList.remove('hidden'); }, function (r) { BN.prep = r; msg($('mBon'), ''); bnMaj(); });
+    appel('dirBonPrep', D.site, function (e) { msg($('mBon'), e, 'err'); $('bnSecours').classList.remove('hidden'); }, function (r) {
+      BN.prep = r; msg($('mBon'), ''); bnMaj();
+      if (pref) { // venu d'une commande : catégorie, commande et textes déjà remplis
+        $('bnCat').value = pref.categorie; bnMaj();
+        $('bnCmd').value = pref.commande; $('bnTiers').value = pref.tiers || ''; $('bnDes').value = pref.designation || ''; $('bnMontant').value = pref.montant || '';
+        bnMaj();
+        if (!$('bnCmd').value) msg($('mBon'), 'Cette commande n\'est pas dans la liste du formulaire : choisis-la ou vérifie la catégorie.', 'info');
+      }
+    });
   }
-  $('bnOuvrir').addEventListener('click', bnOuvrir);
-  $('bnEncore').addEventListener('click', bnOuvrir);
+  $('bnOuvrir').addEventListener('click', function () { bnOuvrir(); });
+  $('bnEncore').addEventListener('click', function () { bnOuvrir(); });
   [$('bnFermer'), $('bnFini')].forEach(function (b) { b.addEventListener('click', function () { $('bnCarte').classList.add('hidden'); }); });
   $('bnNumAutre').addEventListener('click', function () { $('bnBlocNum').classList.remove('hidden'); $('bnNumAutre').classList.add('hidden'); $('bnNum').focus(); });
   [['bnReg', 'reg'], ['bnSens', 'sens'], ['bnDev', 'dev']].forEach(function (x) {
