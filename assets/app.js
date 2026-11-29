@@ -111,5 +111,11 @@
     });
   }
 
+  var charge = Date.now(), cache = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') cache = Date.now();
+    else if (cache && Date.now() - cache > 20 * 60000 && !document.querySelector('video[src], video.actif')) location.reload();
+  });
+
   window.LM = { api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto };
 })();

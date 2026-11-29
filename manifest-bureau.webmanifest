@@ -1,0 +1,19 @@
+{
+  "name": "LaMano Téléphone bureau",
+  "short_name": "LaMano Bureau",
+  "start_url": "./bureau.html",
+  "display": "standalone",
+  "background_color": "#faf6ef",
+  "theme_color": "#faf6ef",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "assets/icone.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "./bureau.html",
+  "scope": "./"
+}
