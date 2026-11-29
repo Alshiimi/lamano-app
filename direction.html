@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=8">
-<link rel="stylesheet" href="assets/app.css?v=8">
+<link rel="stylesheet" href="assets/icones.css?v=9">
+<link rel="stylesheet" href="assets/app.css?v=9">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -169,6 +169,7 @@
       <div class="barre">
         <div class="choix" style="margin:0;flex:0 0 auto" id="regChoix"><button class="p on" data-r="Caisse">Caisse</button><button class="p" data-r="Banque">Banque</button></div>
         <select id="caMois" style="flex:1;min-width:150px"></select>
+        <button class="btn petit clair" id="caActu" aria-label="Actualiser"><i class="ti ti-refresh" aria-hidden="true"></i></button>
         <button class="btn petit" id="bnOuvrir"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</button>
       </div>
       <div class="carte hidden" id="bnCarte">
@@ -254,7 +255,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=8"></script>
+<script src="assets/app.js?v=9"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -282,7 +283,7 @@
       sec.querySelectorAll('[data-vue]').forEach(function (v) { v.classList.toggle('hidden', v.dataset.vue !== sous); });
     }
     if (sous === 'histo' && !$('hCorps').children.length) historique();
-    if (sous === 'caisse' && D && !caCharge) chargerCaisse();
+    if (sous === 'caisse' && D) chargerCaisse(caCharge ? $('caMois').value : '');
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -324,7 +325,10 @@
     mois = mois || $('caMois').value || moisCourant();
     caCharge = caReg + '|' + mois;
     $('caListe').innerHTML = ''; $('caListe').appendChild(el('p', 'Chargement…', 'vide'));
-    appel('dirCaisse', D.site, caReg, mois, function (e) { msg($('mCaisse'), e, 'err'); $('caListe').innerHTML = ''; }, function (r) {
+    appel('dirCaisse', D.site, caReg, mois, function (e) { msg($('mCaisse'), e, 'err'); $('caListe').innerHTML = ''; }, function (r) { afficherCaisse(r, mois); });
+  }
+  function afficherCaisse(r, mois) {
+      caCharge = r.registre + '|' + mois;
       msg($('mCaisse'), '');
       var sel = $('caMois'), liste = r.moisDispo.slice(); if (liste.indexOf(mois) < 0) liste.unshift(mois);
       liste.sort().reverse(); sel.innerHTML = '';
@@ -365,7 +369,6 @@
         }
         it.appendChild(dr); box.appendChild(it);
       });
-    });
   }
   document.querySelectorAll('#regChoix button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -375,6 +378,11 @@
     });
   });
   $('caMois').addEventListener('change', function () { chargerCaisse($('caMois').value); });
+  $('caActu').addEventListener('click', function () { chargerCaisse($('caMois').value); });
+  // Retour dans l'app (après un passage dans le Sheet par exemple) : le relevé se recharge tout seul.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && D && caCharge && !$('e-argent').classList.contains('hidden') && !document.querySelector('[data-vue="caisse"]').classList.contains('hidden')) chargerCaisse($('caMois').value);
+  });
 
   /* ARGENT : saisie d'un bon (transmis au script Comptabilité, qui numérote, écrit et prévient Telegram) */
   var BN = { prep: null, reg: '', sens: '', dev: 'USD', envoi: false };
@@ -454,9 +462,9 @@
       commande: $('bnBlocCmd').classList.contains('hidden') ? '' : $('bnCmd').value, tiers: $('bnTiers').value.trim(),
       designation: $('bnDes').value.trim(), montant: $('bnMontant').value.trim(), devise: BN.dev, change: $('bnChange').value.trim()
     };
-    BN.envoi = true; bnMaj(); msg($('mBon'), '');
+    BN.envoi = true; bnMaj(); msg($('mBon'), 'Enregistrement dans la comptabilité, quelques secondes…', 'info');
     appel('dirBonEnregistrer', D.site, bon, function (e) { BN.envoi = false; bnMaj(); msg($('mBon'), e, 'err'); }, function (r) {
-      BN.envoi = false;
+      BN.envoi = false; msg($('mBon'), '');
       $('bnFaitNum').textContent = r.numero;
       var notes = [];
       if (r.note) notes.push('Numéro changé : « ' + (autre || BN.prep.prochains[t]) + ' » était déjà pris ou ne correspondait pas au type de bon.');
@@ -465,7 +473,7 @@
       $('bnFaitNote').classList.toggle('hidden', !notes.length);
       $('bnForm').classList.add('hidden'); $('bnFait').classList.remove('hidden');
       if (caReg !== bon.registre) { caReg = bon.registre; document.querySelectorAll('#regChoix button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === caReg); }); }
-      chargerCaisse(bon.date.slice(0, 7));
+      if (r.caisse) afficherCaisse(r.caisse, bon.date.slice(0, 7)); else chargerCaisse(bon.date.slice(0, 7));
     });
   });
 
