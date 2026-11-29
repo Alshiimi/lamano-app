@@ -264,3 +264,20 @@ button.ch-ligne:disabled { cursor: default; opacity: 1; }
 .ch-tete > :first-child { font-weight: 700; }
 .ch-aide { padding: 10px 18px 14px; margin: 0; }
 @media (max-width: 420px) { .ch-ligne { padding: 11px 12px; gap: 6px; font-size: 15px; } }
+
+/* Personnel */
+.cmd.inactif { opacity: .62; }
+.cmd-h .tags { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+dl.fiche { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: 15px; }
+dl.fiche dt { color: var(--gris); }
+dl.fiche dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.code-revele { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--bois-pale); text-align: center; }
+.code-revele span { display: block; font-size: 14px; }
+.code-revele b { display: block; font: 600 40px/1.1 var(--serif); letter-spacing: .12em; margin: 4px 0; }
+.actions-pe { flex-wrap: wrap; }
+.pe-ids { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 8px; }
+.pe-ids div { background: var(--bois-pale); border-radius: 10px; padding: 10px 6px; }
+.pe-ids span { display: block; font-size: 13px; }
+.pe-ids b { display: block; font: 600 18px var(--serif); white-space: nowrap; }
+@media (max-width: 420px) { .pe-ids b { font-size: 15px; } }
+.bon-fait > .ti { font-size: 54px; color: var(--vert); }

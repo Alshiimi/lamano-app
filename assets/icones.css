@@ -1,4 +1,4 @@
-@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("icones.woff2?v=7") format("woff2")}.ti{font-family:"tabler-icons"!important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("icones.woff2?v=8") format("woff2")}.ti{font-family:"tabler-icons"!important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .ti-brand-whatsapp:before{content:"\ec74"}
 .ti-calendar-off:before{content:"\ee1f"}
 .ti-calendar-stats:before{content:"\ee20"}
@@ -11,12 +11,16 @@
 .ti-circle-x:before{content:"\ea6a"}
 .ti-copy:before{content:"\ea7a"}
 .ti-device-mobile:before{content:"\ea8a"}
+.ti-eye:before{content:"\ea9a"}
 .ti-file-certificate:before{content:"\ed4d"}
 .ti-file-plus:before{content:"\eaa0"}
 .ti-files:before{content:"\edef"}
 .ti-hammer:before{content:"\ef91"}
 .ti-home:before{content:"\eac1"}
+.ti-id-badge-2:before{content:"\f076"}
+.ti-key:before{content:"\eac7"}
 .ti-layout-list:before{content:"\ec14"}
+.ti-lock-open:before{content:"\eae1"}
 .ti-login:before{content:"\eba7"}
 .ti-login-2:before{content:"\fc76"}
 .ti-logout:before{content:"\eba8"}
@@ -34,6 +38,7 @@
 .ti-tags:before{content:"\ef86"}
 .ti-truck:before{content:"\ebc4"}
 .ti-user-check:before{content:"\eb49"}
+.ti-user-off:before{content:"\ecf9"}
 .ti-user-question:before{content:"\f7cf"}
 .ti-users:before{content:"\ebf2"}
 .ti-wallet:before{content:"\eb75"}

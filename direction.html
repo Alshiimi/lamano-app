@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=12">
-<link rel="stylesheet" href="assets/app.css?v=12">
+<link rel="stylesheet" href="assets/icones.css?v=13">
+<link rel="stylesheet" href="assets/app.css?v=13">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -45,7 +45,7 @@
     <h2 style="margin-top:22px">Argent et commandes</h2>
     <div class="chiffres liens" id="chArgent"><p class="vide">Chargement…</p></div>
     <div class="barre" style="justify-content:center;margin-top:18px">
-      <a class="btn clair petit" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i>Nouveau devis (Odoo)</a>
+      <a class="btn clair petit" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i>Nouvelle proforma (Odoo)</a>
       <a class="btn clair petit" href="index.html"><i class="ti ti-login" aria-hidden="true"></i>Pointer moi-même</a>
     </div>
   </section>
@@ -129,12 +129,12 @@
   <!-- ATELIER -->
   <section id="e-atelier" class="hidden">
     <div class="sous" data-espace="atelier">
-      <button data-s="devis" class="on">Devis</button><button data-s="commandes">Commandes</button><button data-s="besoins">Chiffrage</button><button data-s="categories">Catégories</button>
+      <button data-s="devis" class="on">Proforma</button><button data-s="commandes">Commandes</button><button data-s="besoins">Chiffrage</button><button data-s="categories">Catégories</button>
     </div>
     <div data-vue="devis">
       <div class="tuiles">
-        <a class="tuile" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i><b>Nouveau devis</b><span>Ouvre Odoo directement sur un devis vierge.</span></a>
-        <a class="tuile" href="https://lamano.odoo.com/odoo/sales" target="_blank" rel="noopener"><i class="ti ti-files" aria-hidden="true"></i><b>Devis et commandes</b><span>La liste dans Odoo : envoyés, confirmés, à facturer.</span></a>
+        <a class="tuile" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i><b>Nouvelle proforma</b><span>Ouvre Odoo sur une proforma vierge (Odoo l'appelle « devis »).</span></a>
+        <a class="tuile" href="https://lamano.odoo.com/odoo/sales" target="_blank" rel="noopener"><i class="ti ti-files" aria-hidden="true"></i><b>Proformas et commandes</b><span>La liste dans Odoo : envoyées, confirmées, à facturer.</span></a>
       </div>
       <p class="doux" style="margin-top:12px">Dans Odoo, le menu « App LaMano » ramène ici.</p>
     </div>
@@ -144,7 +144,7 @@
         <button class="btn petit clair" id="cmActu" aria-label="Actualiser"><i class="ti ti-refresh" aria-hidden="true"></i></button>
       </div>
       <div class="filtres" id="cmFiltres" role="tablist">
-        <button data-f="cours" class="on">En cours<span></span></button><button data-f="devis">Devis<span></span></button><button data-f="finies">Terminées<span></span></button>
+        <button data-f="cours" class="on">En cours<span></span></button><button data-f="devis">Proformas<span></span></button><button data-f="finies">Terminées<span></span></button>
       </div>
       <div class="msg" id="mCmd"></div>
       <div id="cmListe"><p class="vide">Chargement…</p></div>
@@ -155,7 +155,7 @@
         <h2>Nouveau chiffrage</h2>
         <p class="doux">L'état des besoins d'un projet : le prix minimum et le prix affiché se calculent pendant que tu remplis. La commande est ensuite créée dans le Journal des commandes.</p>
         <div class="grille">
-          <div><label for="chClient">Client</label><input id="chClient" autocomplete="off" placeholder="Mme Kabila"></div>
+          <div><label for="chClient">Client</label><input id="chClient" autocomplete="off" placeholder="Mme Shina"></div>
           <div><label for="chDesc">Description du projet</label><input id="chDesc" autocomplete="off" placeholder="Table 8 places"></div>
           <div><label for="chTaille">Taille de commande</label><select id="chTaille"></select></div>
           <div><label for="chType">Type</label><select id="chType"></select></div>
@@ -268,8 +268,33 @@
 
   <!-- RÉGLAGES -->
   <section id="e-reglages" class="hidden">
-    <div class="sous" data-espace="reglages"><button data-s="bureaux" class="on">Téléphones bureau</button><button data-s="compte">Mon compte</button></div>
-    <div data-vue="bureaux">
+    <div class="sous" data-espace="reglages"><button data-s="personnel" class="on">Personnel</button><button data-s="bureaux">Bureau</button><button data-s="compte">Mon compte</button></div>
+    <div data-vue="personnel">
+      <div class="barre">
+        <input id="peRech" type="search" placeholder="Nom, matricule, poste" autocomplete="off" aria-label="Chercher une personne">
+        <button class="btn petit" id="peAjout"><i class="ti ti-plus" aria-hidden="true"></i>Ajouter</button>
+      </div>
+      <div class="carte hidden" id="peForm">
+        <div class="bon-tete"><h2>Nouvelle personne</h2><button class="lien" id="peFermer">Fermer</button></div>
+        <div id="peChamps">
+          <div class="grille">
+            <div><label for="peNom">Nom complet</label><input id="peNom" autocomplete="off" placeholder="Comme sur la carte d'identité"></div>
+            <div><label for="pePoste">Poste</label><input id="pePoste" autocomplete="off" placeholder="Menuisier" list="pePostes"></div>
+            <div><label for="peContrat">Type de contrat</label><select id="peContrat"><option>Mensuel</option><option>Journalier</option><option>Stagiaire</option><option>Consultant</option></select></div>
+            <div><label for="peSal">Salaire de base ($)</label><input id="peSal" inputmode="decimal" placeholder="400" autocomplete="off"></div>
+            <div><label for="peTel">Téléphone</label><input id="peTel" inputmode="tel" placeholder="+243 …" autocomplete="off"></div>
+            <div><label for="peEntree">Date d'entrée</label><input id="peEntree" placeholder="2026-12" autocomplete="off"></div>
+            <div><label for="peRole">Rôle dans l'app</label><select id="peRole"><option value="OUVRIER">Ouvrier (pointe avec son téléphone)</option><option value="RESPONSABLE_SITE">Responsable de site</option></select></div>
+          </div>
+          <datalist id="pePostes"></datalist>
+          <button class="btn" id="peGo" disabled><i class="ti ti-check" aria-hidden="true"></i>Ajouter au personnel</button>
+          <div class="msg" id="mPeForm"></div>
+        </div>
+      </div>
+      <div class="msg" id="mPe"></div>
+      <div id="peListe"><p class="vide">Chargement…</p></div>
+    </div>
+    <div data-vue="bureaux" class="hidden">
       <div class="carte" style="max-width:640px">
         <h2>Activer un téléphone bureau</h2>
         <p class="doux">Sur le téléphone posé à l'atelier, ouvrez <b>app.lamano.africa/bureau.html</b>. Il affiche un code à 6 chiffres : entrez-le ici.</p>
@@ -298,12 +323,12 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=12"></script>
+<script src="assets/app.js?v=13"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {}, DERNIER = {};
-  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['bureaux', 'compte'] };
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
@@ -332,6 +357,7 @@
     if (sous === 'commandes' && D) chargerCommandes();
     if (sous === 'clients' && D) chargerClients();
     if (sous === 'besoins' && D && !CH.R) chargerChiffrage();
+    if (sous === 'personnel' && D) chargerPersonnel();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -432,12 +458,14 @@
     if (document.visibilityState === 'visible' && D && caCharge && !$('e-argent').classList.contains('hidden') && !document.querySelector('[data-vue="caisse"]').classList.contains('hidden')) chargerCaisse($('caMois').value);
   });
 
+  // Le statut s'appelle « Devis Envoyé » dans le Sheet et les scripts : l'app l'affiche « Proforma envoyée » (appellation locale).
+  function libStatut(s) { return /^devis envoy/i.test(String(s || '')) ? 'Proforma envoyée' : s; }
   /* ATELIER : commandes (Journal des commandes du fichier Coût de production) */
   var CM = { data: null, filtre: 'cours', ouvert: '' };
   function cmGroupe(c) {
     var st = (CM.data.statuts.filter(function (s) { return s.nom === c.statut; })[0]) || null;
     if (st && st.fini) return 'finies';
-    if (!c.statut || /^devis/i.test(c.statut)) return 'devis';
+    if (!c.statut || /^(devis|proforma)/i.test(c.statut)) return 'devis';
     return 'cours';
   }
   function cmRang(c) { var i = CM.data.statuts.map(function (s) { return s.nom; }).indexOf(c.statut); return i < 0 ? -1 : i; }
@@ -476,7 +504,7 @@
     g1.appendChild(el('b', c.nom));
     g1.appendChild(el('span', [c.type !== 'Client' ? c.type : '', c.odoo, g !== 'devis' && c.emplacement ? c.emplacement : '', cmDate(c.date)].filter(Boolean).join(' · '), 'doux'));
     h.appendChild(g1);
-    var tg = el('span', c.statut || 'Prix donné', 'tag ' + (st && st.couleur ? '' : 't-gr'));
+    var tg = el('span', libStatut(c.statut) || 'Prix donné', 'tag ' + (st && st.couleur ? '' : 't-gr'));
     if (st && st.couleur) tg.style.background = st.couleur;
     h.appendChild(tg);
     carte.appendChild(h);
@@ -499,7 +527,7 @@
     function champ(lib, node) { var d = el('div'); var l = el('label', lib); d.appendChild(l); d.appendChild(node); gr.appendChild(d); return node; }
     var sSel = document.createElement('select');
     if (!c.statut) sSel.appendChild(new Option('Prix donné (pas de statut)', ''));
-    CM.data.statuts.forEach(function (s) { sSel.appendChild(new Option(s.nom, s.nom)); });
+    CM.data.statuts.forEach(function (s) { sSel.appendChild(new Option(libStatut(s.nom), s.nom)); });
     sSel.value = c.statut; champ('Statut', sSel);
     var eIn = document.createElement('input'); eIn.setAttribute('list', 'cmEmpl'); eIn.value = c.emplacement; eIn.placeholder = 'Atelier'; champ('Emplacement', eIn);
     var oIn = document.createElement('input'); oIn.value = c.odoo; oIn.placeholder = 'S00012'; oIn.autocomplete = 'off'; champ('N° commande Odoo', oIn);
@@ -535,7 +563,7 @@
           var i = CM.data.commandes.map(function (x) { return x.nom; }).indexOf(c.nom);
           if (i >= 0) CM.data.commandes[i] = r.commande;
           if (!r.modifie) { msg(m, 'Rien n\'a changé.', 'info'); return; }
-          var nouveauGroupe = cmGroupe(r.commande), noms = { cours: 'En cours', devis: 'Devis', finies: 'Terminées' };
+          var nouveauGroupe = cmGroupe(r.commande), noms = { cours: 'En cours', devis: 'Proformas', finies: 'Terminées' };
           CM.ouvert = '';
           afficherCommandes();
           msg($('mCmd'), 'Enregistré : ' + c.nom + (nouveauGroupe !== cmGroupe(c) && !$('cmRech').value.trim() ? ', maintenant dans « ' + noms[nouveauGroupe] + ' »' : '') + '.', 'ok');
@@ -549,6 +577,119 @@
   });
   $('cmRech').addEventListener('input', afficherCommandes);
   $('cmActu').addEventListener('click', chargerCommandes);
+
+  /* RÉGLAGES : personnel (codes secrets, déblocage, téléphone, cartes, ajout). Réservé à la Direction. */
+  var PE = { data: null, ouvert: '' };
+  function chargerPersonnel() {
+    appel('dirPersonnel', D.site, function (e) { msg($('mPe'), e, 'err'); $('peListe').innerHTML = ''; }, function (r) {
+      msg($('mPe'), ''); PE.data = r.personnes;
+      var postes = {}; r.personnes.forEach(function (p) { if (p.poste) postes[p.poste] = 1; });
+      var dl = $('pePostes'); dl.innerHTML = ''; Object.keys(postes).sort().forEach(function (x) { dl.appendChild(new Option(x)); });
+      afficherPersonnel();
+    });
+  }
+  function afficherPersonnel() {
+    if (!PE.data) return;
+    var q = $('peRech').value.trim().toLowerCase();
+    var liste = PE.data.filter(function (p) { return !q || (p.nom + ' ' + p.matricule + ' ' + p.poste).toLowerCase().indexOf(q) >= 0; });
+    liste.sort(function (a, b) { return (b.bloque - a.bloque) || (b.actif - a.actif) || a.matricule.localeCompare(b.matricule); });
+    var box = $('peListe'); box.innerHTML = '';
+    if (!liste.length) { box.appendChild(el('p', 'Personne ne correspond.', 'vide')); return; }
+    liste.forEach(function (p) { box.appendChild(cartePersonne(p)); });
+  }
+  function salaireTxt(s) { s = String(s || '').trim(); return !s ? '' : (/\$/.test(s) ? s : s + ' $'); }
+  function lienBadge(p) {
+    var site = p.role === 'DIRECTION' ? 'Direction' : 'Atelier ' + (D.siteNom || 'Kinshasa');
+    return 'badge.html#m=' + encodeURIComponent(p.matricule) + '&n=' + encodeURIComponent(p.nom) + '&p=' + encodeURIComponent(p.poste) + '&s=' + encodeURIComponent(site) + '&c=' + encodeURIComponent(p.carte);
+  }
+  function cartePersonne(p) {
+    var carte = el('div', '', 'cmd' + (p.actif ? '' : ' inactif'));
+    var h = el('button', '', 'cmd-h'); h.type = 'button';
+    var g = el('div', '', 'cmd-titre'); g.appendChild(el('b', p.nom)); g.appendChild(el('span', [p.matricule, p.poste].filter(Boolean).join(' · '), 'doux')); h.appendChild(g);
+    var tags = el('div', '', 'tags');
+    if (p.bloque) tags.appendChild(el('span', 'Bloqué', 'tag t-err'));
+    if (!p.actif) tags.appendChild(el('span', 'Inactif', 'tag t-gr'));
+    else if (p.role !== 'DIRECTION') tags.appendChild(el('span', p.telephoneApp ? 'Téléphone OK' : 'Pas de téléphone', 'tag ' + (p.telephoneApp ? 't-ok' : 't-or')));
+    h.appendChild(tags); carte.appendChild(h);
+    var det = el('div', '', 'cmd-detail' + (PE.ouvert === p.matricule ? '' : ' hidden'));
+    var dl = el('dl', '', 'fiche');
+    [['Contrat', p.contrat], ['Salaire de base', salaireTxt(p.salaire)], ['Téléphone', p.telephone], ['Entrée', p.entree], ['Code carte', p.carte || 'aucun'],
+     ['Téléphone de pointage', p.telephoneApp ? 'enregistré' + (p.telephoneLe ? ' le ' + p.telephoneLe : '') : 'pas encore connecté'],
+     ['Codes faux', p.essais ? p.essais + ' sur 5' : '0']].forEach(function (x) { if (!x[1]) return; dl.appendChild(el('dt', x[0])); dl.appendChild(el('dd', x[1])); });
+    det.appendChild(dl);
+    var code = el('div', '', 'code-revele hidden'); det.appendChild(code);
+    var b = el('div', '', 'barre actions-pe');
+    function bouton(txt, icone, cls, action, confirmer) {
+      var x = el('button', '', 'btn petit ' + (cls || 'clair')); x.type = 'button';
+      if (icone) x.appendChild(LM.icone(icone)); x.appendChild(document.createTextNode(txt));
+      x.addEventListener('click', function () {
+        if (confirmer && x.dataset.ok !== '1') { x.dataset.ok = '1'; x.lastChild.textContent = confirmer; setTimeout(function () { x.dataset.ok = ''; x.lastChild.textContent = txt; }, 4000); return; }
+        x.disabled = true; msg(m, '…', 'info');
+        appel('dirPersonnelAction', D.site, p.matricule, action, function (e) { x.disabled = false; msg(m, e, 'err'); }, function (r) {
+          x.disabled = false; msg(m, '');
+          var i = PE.data.map(function (y) { return y.matricule; }).indexOf(p.matricule); if (i >= 0) PE.data[i] = r.personne;
+          PE.ouvert = p.matricule;
+          if (r.pin) { afficherPersonnel(); var c2 = document.querySelector('#peListe .code-revele[data-m="' + p.matricule + '"]'); if (c2) montrerCode(c2, r.pin, action === 'nouveauCode'); return; }
+          afficherPersonnel();
+          var m2 = document.querySelector('#peListe .msg[data-m="' + p.matricule + '"]');
+          if (m2) msg(m2, { debloquer: 'Débloqué : la personne peut réessayer son code.', oublierTelephone: 'Téléphone oublié : la personne se reconnecte avec son matricule et son code sur le nouveau téléphone.', activer: 'Réactivé.', desactiver: 'Désactivé : ne peut plus pointer ni se connecter.', nouvelleCarte: 'Nouvelle carte : ' + r.personne.carte + '. Imprime le badge, l\'ancien ne marche plus.' }[action] || 'Fait.', 'ok');
+        });
+      });
+      b.appendChild(x); return x;
+    }
+    code.dataset.m = p.matricule;
+    if (p.bloque) bouton('Débloquer', 'lock-open', '', 'debloquer');
+    bouton('Voir le code', 'eye', '', 'voirCode');
+    bouton('Nouveau code', 'key', '', 'nouveauCode', 'Confirmer : nouveau code ?');
+    if (p.telephoneApp) bouton('Oublier le téléphone', 'device-mobile', '', 'oublierTelephone', 'Confirmer ?');
+    if (p.carte) { var bd = el('a', '', 'btn petit clair'); bd.href = lienBadge(p); bd.target = '_blank'; bd.rel = 'noopener'; bd.appendChild(LM.icone('id-badge-2')); bd.appendChild(document.createTextNode('Imprimer le badge')); b.appendChild(bd); }
+    bouton(p.carte ? 'Carte perdue : nouvelle carte' : 'Créer une carte', 'id-badge-2', '', 'nouvelleCarte', p.carte ? 'Confirmer : l\'ancienne carte ne marchera plus' : null);
+    if (D.user && p.matricule !== D.user.matricule) bouton(p.actif ? 'Désactiver' : 'Réactiver', p.actif ? 'user-off' : 'user-check', '', p.actif ? 'desactiver' : 'activer', p.actif ? 'Confirmer : désactiver ?' : null);
+    det.appendChild(b);
+    var m = el('div', '', 'msg'); m.dataset.m = p.matricule; det.appendChild(m);
+    carte.appendChild(det);
+    h.addEventListener('click', function () {
+      var ouvrir = det.classList.contains('hidden');
+      document.querySelectorAll('#peListe .cmd-detail').forEach(function (x) { x.classList.add('hidden'); });
+      document.querySelectorAll('#peListe .code-revele').forEach(function (x) { x.classList.add('hidden'); x.textContent = ''; });
+      det.classList.toggle('hidden', !ouvrir); PE.ouvert = ouvrir ? p.matricule : '';
+    });
+    return carte;
+  }
+  function montrerCode(box, pin, nouveau) {
+    box.innerHTML = ''; box.classList.remove('hidden');
+    box.appendChild(el('span', nouveau ? 'Nouveau code secret (l\'ancien ne marche plus)' : 'Code secret', 'doux'));
+    box.appendChild(el('b', pin));
+    box.appendChild(el('span', 'À donner en main propre. Il se cache dans 30 secondes.', 'doux'));
+    setTimeout(function () { box.classList.add('hidden'); box.textContent = ''; }, 30000);
+  }
+  $('peRech').addEventListener('input', afficherPersonnel);
+  $('peAjout').addEventListener('click', function () {
+    ['peNom', 'pePoste', 'peSal', 'peTel', 'peEntree'].forEach(function (i) { $(i).value = ''; });
+    $('peChamps').classList.remove('hidden'); var f = document.getElementById('peFait'); if (f) f.remove();
+    msg($('mPeForm'), ''); $('peForm').classList.remove('hidden'); $('peGo').disabled = true; $('peNom').focus();
+  });
+  $('peFermer').addEventListener('click', function () { $('peForm').classList.add('hidden'); });
+  $('peNom').addEventListener('input', function () { $('peGo').disabled = $('peNom').value.trim().length < 3; });
+  $('peGo').addEventListener('click', function () {
+    $('peGo').disabled = true; msg($('mPeForm'), 'Ajout…', 'info');
+    var d = { nom: $('peNom').value, poste: $('pePoste').value, contrat: $('peContrat').value, salaire: $('peSal').value, telephone: $('peTel').value, entree: $('peEntree').value, role: $('peRole').value };
+    appel('dirPersonnelAjouter', D.site, d, function (e) { $('peGo').disabled = false; msg($('mPeForm'), e, 'err'); }, function (r) {
+      msg($('mPeForm'), '');
+      $('peChamps').classList.add('hidden');
+      var f = el('div', '', 'bon-fait'); f.id = 'peFait';
+      f.appendChild(LM.icone('circle-check')); f.appendChild(el('span', r.personne.nom + ' est ajouté(e)'));
+      var g = el('div', '', 'pe-ids');
+      [['Matricule', r.matricule], ['Code secret', r.pin], ['Code carte', r.carte]].forEach(function (x) { var d2 = el('div'); d2.appendChild(el('span', x[0], 'doux')); d2.appendChild(el('b', x[1])); g.appendChild(d2); });
+      f.appendChild(g);
+      f.appendChild(el('p', 'Note le code secret et donne-le en main propre : il ne s\'affichera plus ici (bouton « Voir le code » dans la fiche si besoin).', 'doux'));
+      var br = el('div', '', 'barre'); br.style.justifyContent = 'center';
+      var bd = el('a', '', 'btn petit'); bd.href = lienBadge(r.personne); bd.target = '_blank'; bd.rel = 'noopener'; bd.appendChild(LM.icone('id-badge-2')); bd.appendChild(document.createTextNode('Imprimer le badge')); br.appendChild(bd);
+      f.appendChild(br);
+      $('peForm').appendChild(f);
+      PE.data.push(r.personne); afficherPersonnel();
+    });
+  });
 
   /* ATELIER : chiffrage (état des besoins). Même calcul que le formulaire, fait en direct dans le téléphone. */
   var CH = { R: null, essence: '', envoi: false };
@@ -614,7 +755,7 @@
       ['chClient', 'chDesc', 'chBois', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF', 'chOdoo', 'chJours', 'chEff'].forEach(function (i) { $(i).value = ''; });
       $('chTaille').value = ''; CH.essence = ''; $('chDate').value = D.jour.date;
       chCalc();
-      msg($('mCh'), 'Commande « ' + r.nom + ' » créée dans le Journal (ligne ' + r.ligne + '). Les prix sont partis sur Telegram. Elle apparaît dans Commandes > Devis.', 'ok');
+      msg($('mCh'), 'Commande « ' + r.nom + ' » créée dans le Journal (ligne ' + r.ligne + '). Les prix sont partis sur Telegram. Elle apparaît dans Commandes > Proformas.', 'ok');
       CM.data = null;
     });
   });
@@ -654,7 +795,7 @@
     var carte = el('div', '', 'cmd');
     var h = el('div', '', 'cmd-h');
     var g1 = el('div', '', 'cmd-titre'); g1.appendChild(el('b', x.nom));
-    var info = [x.client, x.odoo, x.statut].filter(Boolean).join(' · ');
+    var info = [x.client, x.odoo, libStatut(x.statut)].filter(Boolean).join(' · ');
     g1.appendChild(el('span', info, 'doux')); h.appendChild(g1);
     h.appendChild(el('b', argent$(x.reste) + ' $', 'montant-du' + (x.groupe === 'livree' ? ' c-rouge' : '')));
     carte.appendChild(h);
