@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=10">
-<link rel="stylesheet" href="assets/app.css?v=10">
+<link rel="stylesheet" href="assets/icones.css?v=11">
+<link rel="stylesheet" href="assets/app.css?v=11">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -42,6 +42,8 @@
     <div class="chiffres" id="chiffres" style="margin-bottom:18px"></div>
     <h2>À faire</h2>
     <div class="afaire" id="aFaire"></div>
+    <h2 style="margin-top:22px">Argent et commandes</h2>
+    <div class="chiffres liens" id="chArgent"><p class="vide">Chargement…</p></div>
     <div class="barre" style="justify-content:center;margin-top:18px">
       <a class="btn clair petit" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i>Nouveau devis (Odoo)</a>
       <a class="btn clair petit" href="index.html"><i class="ti ti-login" aria-hidden="true"></i>Pointer moi-même</a>
@@ -171,7 +173,7 @@
 
   <!-- ARGENT -->
   <section id="e-argent" class="hidden">
-    <div class="sous" data-espace="argent"><button data-s="caisse" class="on">Caisse et banque</button><button data-s="paie">Paie</button></div>
+    <div class="sous" data-espace="argent"><button data-s="caisse" class="on">Caisse et banque</button><button data-s="clients">Clients</button><button data-s="paie">Paie</button></div>
     <div data-vue="caisse">
       <div class="barre">
         <div class="choix" style="margin:0;flex:0 0 auto" id="regChoix"><button class="p on" data-r="Caisse">Caisse</button><button class="p" data-r="Banque">Banque</button></div>
@@ -218,6 +220,12 @@
       <div class="carte" style="padding:6px 14px"><div id="caListe"><p class="vide">Chargement…</p></div></div>
       <div class="msg" id="mCaisse"></div>
     </div>
+    <div data-vue="clients" class="hidden">
+      <div class="barre" style="justify-content:flex-end"><button class="btn petit clair" id="clActu" aria-label="Actualiser"><i class="ti ti-refresh" aria-hidden="true"></i></button></div>
+      <div class="carte releve" id="clReleve"></div>
+      <div class="msg" id="mClients"></div>
+      <div id="clListe"><p class="vide">Chargement…</p></div>
+    </div>
     <div data-vue="paie" class="hidden">
       <div class="carte" style="max-width:640px">
         <h2>Pré-paie</h2>
@@ -262,12 +270,12 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=10"></script>
+<script src="assets/app.js?v=11"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {}, DERNIER = {};
-  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'paie'], reglages: ['bureaux', 'compte'] };
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
@@ -294,6 +302,7 @@
     if (sous === 'histo' && !$('hCorps').children.length) historique();
     if (sous === 'caisse' && D) chargerCaisse(caCharge ? $('caMois').value : '');
     if (sous === 'commandes' && D) chargerCommandes();
+    if (sous === 'clients' && D) chargerClients();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -314,7 +323,7 @@
       $('qui').textContent = d.user.nom;
       $('compteNom').textContent = d.user.nom;
       $('compteSites').textContent = 'Accès : ' + d.user.sites.join(', ') + '. Site affiché : ' + d.site + '.';
-      remplirJour(); remplirAccueil(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
+      remplirJour(); remplirAccueil(); chargerAccueilArgent(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
       if (!apres) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
     });
   }
@@ -327,7 +336,7 @@
     n = Number(n) || 0;
     var neg = n < 0, a = Math.abs(n), ent = Math.floor(a + 1e-9), dec = Math.round((a - ent) * 100);
     if (dec === 100) { ent++; dec = 0; }
-    var t = String(ent).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+    var t = String(ent).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); // espace insécable : l'espace fine est trop étroite dans la police Bitter
     return (neg ? '−' : '') + t + (dec ? ',' + ('0' + dec).slice(-2) : '');
   }
   function moisCourant() { var d = new Date(D.jour.date + 'T12:00:00'); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
@@ -512,6 +521,101 @@
   $('cmRech').addEventListener('input', afficherCommandes);
   $('cmActu').addEventListener('click', chargerCommandes);
 
+  /* ARGENT : paiements clients (commandes confirmées pas encore soldées) */
+  var GROUPES_CL = { livree: 'Livrées, pas soldées', prete: 'Prêtes à livrer', cours: 'En fabrication' };
+  function chargerClients() {
+    appel('dirClients', D.site, function (e) { msg($('mClients'), e, 'err'); $('clListe').innerHTML = ''; }, function (r) {
+      msg($('mClients'), '');
+      var c = $('clReleve'); c.innerHTML = '';
+      var haut = el('div', '', 'releve-haut');
+      haut.appendChild(el('span', 'Reste à encaisser chez les clients', 'doux'));
+      haut.appendChild(el('b', argent$(r.totaux.total) + ' $', 'releve-solde'));
+      c.appendChild(haut);
+      [['livree', 'nbLivree'], ['prete', 'nbPrete'], ['cours', 'nbCours']].forEach(function (x) {
+        if (!r.totaux[x[1]]) return;
+        var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', GROUPES_CL[x[0]] + ' (' + r.totaux[x[1]] + ')'));
+        l.appendChild(el('b', argent$(r.totaux[x[0]]) + ' $', x[0] === 'livree' ? 'c-rouge' : '')); c.appendChild(l);
+      });
+      var box = $('clListe'); box.innerHTML = '';
+      if (!r.clients.length) { box.appendChild(el('p', 'Personne ne doit d\'argent : toutes les commandes confirmées sont soldées.', 'vide')); return; }
+      var grp = '';
+      r.clients.forEach(function (x) {
+        if (x.groupe !== grp) { grp = x.groupe; box.appendChild(el('h3', GROUPES_CL[grp], 'titre-groupe')); }
+        box.appendChild(carteClient(x));
+      });
+    });
+  }
+  function texteRelance(x) {
+    var qui = x.client && !/^tbc$/i.test(x.client) ? x.client : '';
+    var etat = x.groupe === 'livree' ? 'Votre commande vous a été livrée.' : (x.groupe === 'prete' ? 'Votre commande est terminée et prête à être livrée.' : 'Votre commande est en cours de fabrication dans notre atelier.');
+    return 'Bonjour' + (qui ? ' ' + qui : '') + ',\n\nNous vous remercions pour votre confiance. ' + etat +
+      '\nPour la commande « ' + x.nom + ' », le montant restant à régler est de ' + argent$(x.reste) + ' $ (sur ' + argent$(x.prix) + ' $).' +
+      '\n\nNous restons à votre disposition pour convenir du règlement.\n\nCordialement,\nLaMano Kinshasa';
+  }
+  function carteClient(x) {
+    var carte = el('div', '', 'cmd');
+    var h = el('div', '', 'cmd-h');
+    var g1 = el('div', '', 'cmd-titre'); g1.appendChild(el('b', x.nom));
+    var info = [x.client, x.odoo, x.statut].filter(Boolean).join(' · ');
+    g1.appendChild(el('span', info, 'doux')); h.appendChild(g1);
+    h.appendChild(el('b', argent$(x.reste) + ' $', 'montant-du' + (x.groupe === 'livree' ? ' c-rouge' : '')));
+    carte.appendChild(h);
+    var pay = el('div', '', 'cmd-pay');
+    var bar = el('div', '', 'jauge'); var fill = el('i'); fill.style.width = Math.min(100, Math.round(x.paye / x.prix * 100)) + '%'; bar.appendChild(fill); pay.appendChild(bar);
+    var l = el('div', '', 'cmd-pay-l');
+    l.appendChild(el('span', 'Payé ' + argent$(x.paye) + ' $ sur ' + argent$(x.prix) + ' $', 'doux'));
+    pay.appendChild(l);
+    pay.appendChild(el('div', x.dernierPaiement ? 'Dernier paiement : ' + (x.joursDepuis === 0 ? 'aujourd\'hui' : 'il y a ' + x.joursDepuis + ' jour' + (x.joursDepuis > 1 ? 's' : '')) + ' (' + cmDate(x.dernierPaiement) + ')' : 'Aucun paiement trouvé en caisse ou en banque', 'doux petit-l' + (x.joursDepuis > 30 ? ' c-rouge' : '')));
+    var actions = el('div', '', 'barre');
+    var rel = el('button', '', 'btn petit clair'); rel.type = 'button'; rel.appendChild(LM.icone('message')); rel.appendChild(document.createTextNode('Relancer'));
+    var enc = el('button', '', 'btn petit'); enc.type = 'button'; enc.appendChild(LM.icone('plus')); enc.appendChild(document.createTextNode('Encaisser'));
+    actions.appendChild(rel); actions.appendChild(enc); pay.appendChild(actions);
+    var zone = el('div', '', 'relance hidden');
+    var ta = document.createElement('textarea'); ta.rows = 8; ta.setAttribute('aria-label', 'Message de relance'); zone.appendChild(ta);
+    var b2 = el('div', '', 'barre');
+    var wa = el('a', '', 'btn petit'); wa.target = '_blank'; wa.rel = 'noopener'; wa.appendChild(LM.icone('brand-whatsapp')); wa.appendChild(document.createTextNode('Envoyer par WhatsApp'));
+    var cp = el('button', '', 'btn petit clair'); cp.type = 'button'; cp.appendChild(LM.icone('copy')); cp.appendChild(document.createTextNode('Copier'));
+    b2.appendChild(wa); b2.appendChild(cp); zone.appendChild(b2);
+    var mz = el('div', '', 'msg'); zone.appendChild(mz);
+    pay.appendChild(zone);
+    carte.appendChild(pay);
+    function majLien() { wa.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); }
+    rel.addEventListener('click', function () { if (zone.classList.contains('hidden')) { ta.value = texteRelance(x); majLien(); } zone.classList.toggle('hidden'); });
+    ta.addEventListener('input', majLien);
+    cp.addEventListener('click', function () {
+      var ok = function () { msg(mz, 'Message copié : colle-le dans WhatsApp ou un SMS.', 'ok'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, function () { ta.select(); msg(mz, 'Sélectionné : fais Copier.', 'info'); });
+      else { ta.select(); msg(mz, 'Sélectionné : fais Copier.', 'info'); }
+    });
+    enc.addEventListener('click', function () {
+      var solde = x.groupe === 'livree';
+      aller('argent', 'caisse');
+      bnOuvrir({ registre: 'Caisse', sens: 'Entrée', categorie: solde ? 'Solde client (livraison)' : 'Acomptes clients', commande: x.nom, tiers: x.client,
+        designation: (solde ? 'Solde ' : 'Acompte ') + x.nom, montant: solde ? String(x.reste) : '' });
+    });
+    return carte;
+  }
+  $('clActu').addEventListener('click', chargerClients);
+
+  /* ACCUEIL : chiffres argent et commandes (chargés après l'écran du jour) */
+  function chargerAccueilArgent() {
+    appel('dirAccueil', D.site, function () { $('chArgent').innerHTML = ''; $('chArgent').appendChild(el('p', 'Chiffres indisponibles pour le moment.', 'vide')); }, function (r) {
+      D.argent = r;
+      var c = $('chArgent'); c.innerHTML = '';
+      function tuile(val, lib, sous, espace, s, cls) {
+        var b = el('button', '', cls || ''); b.type = 'button';
+        b.appendChild(el('b', val)); b.appendChild(el('span', lib)); if (sous) b.appendChild(el('span', sous, 'sous-ch'));
+        b.addEventListener('click', function () { if (espace === 'argent' && s === 'caisse') { caReg = lib === 'Banque' ? 'Banque' : 'Caisse'; document.querySelectorAll('#regChoix button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === caReg); }); } aller(espace, s); });
+        c.appendChild(b);
+      }
+      if (r.caisse) tuile(r.caisse.solde === null ? '–' : argent$(r.caisse.solde) + ' $', 'Caisse', r.caisse.cdf ? argent$(r.caisse.cdf) + ' FC' : '', 'argent', 'caisse');
+      if (r.banque) tuile(r.banque.solde === null ? '–' : argent$(r.banque.solde) + ' $', 'Banque', '', 'argent', 'caisse');
+      if (r.clients) tuile(argent$(r.clients.total) + ' $', 'À encaisser', r.clients.nbLivree ? argent$(r.clients.livree) + ' $ déjà livrés' : '', 'argent', 'clients', r.clients.nbLivree ? 'alerte' : '');
+      tuile(String(r.pretes || 0), 'Prêtes à livrer', '', 'atelier', 'commandes');
+      remplirAccueil();
+    });
+  }
+
   /* ARGENT : saisie d'un bon (transmis au script Comptabilité, qui numérote, écrit et prévient Telegram) */
   var BN = { prep: null, reg: '', sens: '', dev: 'USD', envoi: false };
   function bnChoix(id, v) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); }); }
@@ -633,6 +737,8 @@
       var m = new Date(j.date + 'T12:00:00'); m = new Date(m.getFullYear(), m.getMonth() - 1, 1);
       items.push(['cash', 'Pré-paie de ' + NOMS_MOIS[m.getMonth()] + ' à contrôler, paie au plus tard le 5', 'argent', 'paie']);
     }
+    if (D.argent && D.argent.clients && D.argent.clients.nbLivree) items.push(['cash', D.argent.clients.nbLivree + ' commande(s) livrée(s) pas soldée(s) : ' + argent$(D.argent.clients.livree) + ' $ à encaisser', 'argent', 'clients']);
+    if (D.argent && D.argent.pretes) items.push(['truck', D.argent.pretes + ' commande(s) prête(s) à livrer', 'atelier', 'commandes']);
     if (!items.length) { box.appendChild(el('p', 'Rien à faire pour le moment.', 'vide')).style.padding = '14px 16px'; }
     items.forEach(function (it) {
       var b = el('button'); b.appendChild(LM.icone(it[0])); b.appendChild(el('span', it[1]));
