@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=5">
-<link rel="stylesheet" href="assets/app.css?v=5">
+<link rel="stylesheet" href="assets/icones.css?v=6">
+<link rel="stylesheet" href="assets/app.css?v=6">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -166,9 +166,14 @@
   <section id="e-argent" class="hidden">
     <div class="sous" data-espace="argent"><button data-s="caisse" class="on">Caisse et banque</button><button data-s="paie">Paie</button></div>
     <div data-vue="caisse">
-      <div class="tuiles">
-        <a class="tuile" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener"><i class="ti ti-cash" aria-hidden="true"></i><b>Bon d'entrée ou de sortie<span class="bientot">formulaire</span></b><span>Caisse et banque. Le numéro du bon est proposé tout seul.</span></a>
+      <div class="barre">
+        <div class="choix" style="margin:0;flex:0 0 auto" id="regChoix"><button class="p on" data-r="Caisse">Caisse</button><button class="p" data-r="Banque">Banque</button></div>
+        <select id="caMois" style="flex:1;min-width:150px"></select>
+        <a class="btn petit" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</a>
       </div>
+      <div class="chiffres" id="caChiffres" style="margin-bottom:14px"></div>
+      <div class="carte" style="padding:6px 14px"><div id="caListe"><p class="vide">Chargement…</p></div></div>
+      <div class="msg" id="mCaisse"></div>
     </div>
     <div data-vue="paie" class="hidden">
       <div class="carte" style="max-width:640px">
@@ -214,7 +219,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=5"></script>
+<script src="assets/app.js?v=6"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -242,6 +247,7 @@
       sec.querySelectorAll('[data-vue]').forEach(function (v) { v.classList.toggle('hidden', v.dataset.vue !== sous); });
     }
     if (sous === 'histo' && !$('hCorps').children.length) historique();
+    if (sous === 'caisse' && D && !caCharge) chargerCaisse();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -266,6 +272,62 @@
       if (!apres) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
     });
   }
+
+
+  /* ARGENT : caisse et banque (lecture) */
+  var caReg = 'Caisse', caCharge = '';
+  function argent$(n) { return n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function moisCourant() { var d = new Date(D.jour.date + 'T12:00:00'); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function chargerCaisse(mois) {
+    mois = mois || $('caMois').value || moisCourant();
+    caCharge = caReg + '|' + mois;
+    $('caListe').innerHTML = ''; $('caListe').appendChild(el('p', 'Chargement…', 'vide'));
+    appel('dirCaisse', D.site, caReg, mois, function (e) { msg($('mCaisse'), e, 'err'); $('caListe').innerHTML = ''; }, function (r) {
+      msg($('mCaisse'), '');
+      var sel = $('caMois'), liste = r.moisDispo.slice(); if (liste.indexOf(mois) < 0) liste.unshift(mois);
+      liste.sort().reverse(); sel.innerHTML = '';
+      liste.forEach(function (m) { sel.appendChild(new Option(NOMS_MOIS[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4), m)); });
+      sel.value = mois;
+      var c = $('caChiffres'); c.innerHTML = '';
+      var cases = [['Entrées', '+' + argent$(r.totaux.entree) + ' $'], ['Sorties', '−' + argent$(r.totaux.sortie) + ' $'],
+        ['Solde fin de mois', r.soldeFin === null ? '–' : argent$(r.soldeFin) + ' $'], ['Solde aujourd\'hui', r.soldeActuel === null ? '–' : argent$(r.soldeActuel) + ' $']];
+      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf || r.soldeActuelCdf)) cases.push(['Solde CDF aujourd\'hui', argent$(r.soldeActuelCdf || 0) + ' FC']);
+      cases.forEach(function (x) { var d = el('div'); d.appendChild(el('b', x[1])); d.appendChild(el('span', x[0])); c.appendChild(d); });
+      var box = $('caListe'); box.innerHTML = '';
+      if (!r.lignes.length) { box.appendChild(el('p', 'Aucune opération en ' + r.nomMois + '.', 'vide')); return; }
+      var jourPrec = '';
+      r.lignes.forEach(function (l) {
+        if (l.date !== jourPrec) {
+          jourPrec = l.date;
+          var t = el('div', new Date(l.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }), 'doux');
+          t.style.cssText = 'padding:10px 0 2px;font-weight:700;text-transform:none'; box.appendChild(t);
+        }
+        var it = el('div'); it.style.cssText = 'display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--trait)';
+        var g = el('div'); g.style.cssText = 'flex:1;min-width:0';
+        g.appendChild(el('div', (l.tiers || l.cat) + (l.designation ? ' · ' + l.designation : '')));
+        g.appendChild(el('div', [l.piece, l.cat, l.projet].filter(Boolean).join(' · '), 'doux'));
+        it.appendChild(g);
+        var dr = el('div'); dr.style.cssText = 'text-align:right;white-space:nowrap;font-weight:700';
+        if (l.masque) dr.appendChild(el('span', '•••', 'doux'));
+        else {
+          if (l.entree) dr.appendChild(el('div', '+' + argent$(l.entree) + ' $', 'c-ok'));
+          if (l.sortie) { var so = el('div', '−' + argent$(l.sortie) + ' $'); so.style.color = 'var(--rouge)'; dr.appendChild(so); }
+          if (l.entreeCdf) dr.appendChild(el('div', '+' + argent$(l.entreeCdf) + ' FC', 'c-ok'));
+          if (l.sortieCdf) { var sc = el('div', '−' + argent$(l.sortieCdf) + ' FC'); sc.style.color = 'var(--rouge)'; dr.appendChild(sc); }
+          if (l.stock) dr.appendChild(el('div', 'Stock ' + argent$(l.stock) + ' $', 'doux'));
+        }
+        it.appendChild(dr); box.appendChild(it);
+      });
+    });
+  }
+  document.querySelectorAll('#regChoix button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      caReg = b.dataset.r;
+      document.querySelectorAll('#regChoix button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      chargerCaisse($('caMois').value);
+    });
+  });
+  $('caMois').addEventListener('change', function () { chargerCaisse($('caMois').value); });
 
   /* ACCUEIL : chiffres + liste « À faire » */
   function remplirAccueil() {
