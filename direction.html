@@ -9,22 +9,18 @@
 <link rel="apple-touch-icon" href="assets/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css">
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/icones.css?v=2">
+<link rel="stylesheet" href="assets/app.css?v=2">
 </head>
-<body>
+<body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
-<nav class="onglets hidden" id="nav"><div class="dans">
-  <button data-o="jour" class="on"><i class="ti ti-sun" aria-hidden="true"></i>Aujourd'hui</button>
-  <button data-o="histo"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Historique</button>
-  <button data-o="planning"><i class="ti ti-layout-list" aria-hidden="true"></i>Planning</button>
-  <button data-o="valider"><i class="ti ti-checklist" aria-hidden="true"></i>À valider <span id="nbVal"></span></button>
-  <button data-o="absences"><i class="ti ti-calendar-off" aria-hidden="true"></i>Absences</button>
-  <button data-o="pour"><i class="ti ti-user-check" aria-hidden="true"></i>Pointer pour</button>
-  <button data-o="cat"><i class="ti ti-tags" aria-hidden="true"></i>Catégories</button>
-  <button data-o="paie"><i class="ti ti-cash" aria-hidden="true"></i>Paie</button>
-  <button data-o="bureau"><i class="ti ti-device-mobile" aria-hidden="true"></i>Téléphone bureau</button>
-</div></nav>
+<nav class="espaces hidden" id="nav" aria-label="Espaces">
+  <button data-e="accueil" class="on"><i class="ti ti-home" aria-hidden="true"></i>Accueil<span class="pastille hidden" id="pAccueil"></span></button>
+  <button data-e="equipe"><i class="ti ti-users" aria-hidden="true"></i>Équipe</button>
+  <button data-e="atelier"><i class="ti ti-hammer" aria-hidden="true"></i>Atelier</button>
+  <button data-e="argent"><i class="ti ti-wallet" aria-hidden="true"></i>Argent</button>
+  <button data-e="reglages"><i class="ti ti-settings" aria-hidden="true"></i>Réglages</button>
+</nav>
 <main class="large">
   <div class="carte" id="chargement">Chargement…</div>
   <div class="carte hidden" id="erreur"></div>
@@ -38,137 +34,175 @@
     <div class="msg" id="mCnx"></div>
   </section>
 
-  <section id="o-jour" class="hidden">
+  <!-- ACCUEIL -->
+  <section id="e-accueil" class="hidden">
     <h1 id="titreJour"></h1>
-    <div class="chiffres" id="chiffres" style="margin-bottom:14px"></div>
-    <div class="carte">
-      <table><thead><tr><th>Nom</th><th>Arrivée</th><th>Sortie</th><th class="cache-mobile">Situation</th><th></th></tr></thead><tbody id="tJour"></tbody></table>
-      <div class="msg" id="mJour"></div>
-    </div>
-    <p style="text-align:center"><a href="index.html">Pointer moi-même</a></p>
+    <div class="chiffres" id="chiffres" style="margin-bottom:18px"></div>
+    <h2>À faire</h2>
+    <div class="afaire" id="aFaire"></div>
+    <p style="text-align:center;margin-top:18px"><a href="index.html">Pointer moi-même</a></p>
   </section>
 
-  <section id="o-histo" class="hidden">
-    <div class="carte">
-      <h2>Historique des présences</h2>
-      <div class="barre">
-        <input type="date" id="hDu"> <span>au</span> <input type="date" id="hAu">
-        <button class="btn petit" id="hVoir">Afficher</button>
-        <button class="btn clair petit" id="h7">7 derniers jours</button>
-        <button class="btn clair petit" id="hMois">Ce mois</button>
+  <!-- ÉQUIPE -->
+  <section id="e-equipe" class="hidden">
+    <div class="sous" data-espace="equipe">
+      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="absences">Absences</button><button data-s="paie">Paie</button>
+    </div>
+    <div data-vue="presences">
+      <div class="carte hidden" id="blocVal">
+        <h2>À vérifier <span id="nbVal"></span></h2>
+        <div id="lVal"></div>
+        <div class="barre">
+          <button class="btn clair petit" id="toutValider">Tout mettre sur « Valider »</button>
+          <button class="btn petit" id="enrVal">Enregistrer les décisions</button>
+        </div>
+        <div class="msg" id="mVal"></div>
       </div>
-      <div class="defile"><table class="histo"><thead id="hTete"></thead><tbody id="hCorps"></tbody></table></div>
-      <p class="doux">Heure d'arrivée · heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touchez une case pour le détail et le travail du jour.</p>
-      <div class="msg" id="mHisto"></div>
-    </div>
-  </section>
-
-  <section id="o-planning" class="hidden">
-    <div class="carte">
-      <h2>Planning du jour</h2>
-      <div class="barre">
-        <button class="btn clair petit" id="commeHier"><i class="ti ti-copy" aria-hidden="true"></i>Comme hier</button>
-        <select id="toutSur"></select>
-        <button class="btn clair petit" id="appliquerTous">Tout le monde sur ce travail</button>
+      <div class="carte">
+        <table><thead><tr><th>Nom</th><th>Arrivée</th><th>Sortie</th><th class="cache-mobile">Situation</th><th></th></tr></thead><tbody id="tJour"></tbody></table>
+        <div class="msg" id="mJour"></div>
       </div>
-      <div class="defile"><table><thead><tr><th>Nom</th><th id="thM">Matin</th><th id="thA">Après-midi</th></tr></thead><tbody id="tPlan"></tbody></table></div>
-      <button class="btn" id="enrPlan" style="max-width:360px">Enregistrer le planning</button>
-      <div class="msg" id="mPlan"></div>
+      <details class="carte">
+        <summary style="cursor:pointer;font-weight:700">Pointer pour un employé (téléphone en panne)</summary>
+        <p class="doux">Seulement si son téléphone est en panne et que le téléphone bureau n'est pas disponible. Le pointage part en vérification.</p>
+        <div class="grille">
+          <div><label for="pPers">Personne</label><select id="pPers"></select></div>
+          <div><label for="pType">Type</label><select id="pType"><option>Arrivée</option><option>Sortie</option></select></div>
+        </div>
+        <label for="pMotif">Motif (obligatoire)</label><input id="pMotif" placeholder="Téléphone sans batterie">
+        <button class="btn" id="enrPour" style="max-width:360px">Enregistrer le pointage</button>
+        <div class="msg" id="mPour"></div>
+      </details>
     </div>
-  </section>
-
-  <section id="o-valider" class="hidden">
-    <div class="carte">
-      <h2>À vérifier</h2>
-      <div id="lVal"></div>
-      <div class="barre">
-        <button class="btn clair petit" id="toutValider">Tout mettre sur « Valider »</button>
-        <button class="btn petit" id="enrVal">Enregistrer les décisions</button>
+    <div data-vue="histo" class="hidden">
+      <div class="carte">
+        <div class="barre">
+          <input type="date" id="hDu"> <span>au</span> <input type="date" id="hAu">
+          <button class="btn petit" id="hVoir">Afficher</button>
+          <button class="btn clair petit" id="h7">7 derniers jours</button>
+          <button class="btn clair petit" id="hMois">Ce mois</button>
+        </div>
+        <div class="defile"><table class="histo"><thead id="hTete"></thead><tbody id="hCorps"></tbody></table></div>
+        <p class="doux">Heure d'arrivée · heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touchez une case pour le détail et le travail du jour.</p>
+        <div class="msg" id="mHisto"></div>
       </div>
-      <div class="msg" id="mVal"></div>
     </div>
-  </section>
-
-  <section id="o-absences" class="hidden">
-    <div class="carte">
-      <h2>Déclarer une absence ou une mission</h2>
-      <div class="grille">
-        <div><label for="aPers">Personne</label><select id="aPers"></select></div>
-        <div><label for="aType">Type</label><select id="aType">
-          <option>Autorisée</option><option>Maladie</option><option>Non autorisée</option><option>Mise à pied</option><option>Mission</option><option>Déplacement</option><option>Longue absence</option>
-        </select></div>
-        <div><label for="aDu">Du</label><input type="date" id="aDu"></div>
-        <div><label for="aAu">Au (facultatif)</label><input type="date" id="aAu"><div class="doux" id="aideAu"></div></div>
-        <div id="blocLieu" class="hidden"><label for="aLieu">Lieu de la mission</label><select id="aLieu"></select></div>
-        <div><label for="aMotif">Motif</label><input id="aMotif" placeholder="Facultatif"></div>
+    <div data-vue="planning" class="hidden">
+      <div class="carte">
+        <div class="barre">
+          <button class="btn clair petit" id="commeHier"><i class="ti ti-copy" aria-hidden="true"></i>Comme hier</button>
+          <select id="toutSur"></select>
+          <button class="btn clair petit" id="appliquerTous">Tout le monde sur ce travail</button>
+        </div>
+        <div class="defile"><table><thead><tr><th>Nom</th><th id="thM">Matin</th><th id="thA">Après-midi</th></tr></thead><tbody id="tPlan"></tbody></table></div>
+        <button class="btn" id="enrPlan" style="max-width:360px">Enregistrer le planning</button>
+        <div class="msg" id="mPlan"></div>
       </div>
-      <button class="btn" id="enrAbs" style="max-width:360px">Enregistrer</button>
-      <div class="msg" id="mAbs"></div>
     </div>
-    <div class="carte"><h2>En cours et à venir</h2><div id="lAbs"></div></div>
-  </section>
-
-  <section id="o-pour" class="hidden">
-    <div class="carte" style="max-width:560px">
-      <h2>Pointer pour un employé</h2>
-      <p class="doux">Seulement si son téléphone est en panne et que le téléphone bureau n'est pas disponible. Le pointage part en vérification.</p>
-      <div class="grille">
-        <div><label for="pPers">Personne</label><select id="pPers"></select></div>
-        <div><label for="pType">Type</label><select id="pType"><option>Arrivée</option><option>Sortie</option></select></div>
+    <div data-vue="absences" class="hidden">
+      <div class="carte">
+        <h2>Déclarer une absence ou une mission</h2>
+        <div class="grille">
+          <div><label for="aPers">Personne</label><select id="aPers"></select></div>
+          <div><label for="aType">Type</label><select id="aType">
+            <option>Autorisée</option><option>Maladie</option><option>Non autorisée</option><option>Mise à pied</option><option>Mission</option><option>Déplacement</option><option>Longue absence</option>
+          </select></div>
+          <div><label for="aDu">Du</label><input type="date" id="aDu"></div>
+          <div><label for="aAu">Au (facultatif)</label><input type="date" id="aAu"><div class="doux" id="aideAu"></div></div>
+          <div id="blocLieu" class="hidden"><label for="aLieu">Lieu de la mission</label><select id="aLieu"></select></div>
+          <div><label for="aMotif">Motif</label><input id="aMotif" placeholder="Facultatif"></div>
+        </div>
+        <button class="btn" id="enrAbs" style="max-width:360px">Enregistrer</button>
+        <div class="msg" id="mAbs"></div>
       </div>
-      <label for="pMotif">Motif (obligatoire)</label><input id="pMotif" placeholder="Téléphone sans batterie">
-      <button class="btn" id="enrPour">Enregistrer le pointage</button>
-      <div class="msg" id="mPour"></div>
+      <div class="carte"><h2>En cours et à venir</h2><div id="lAbs"></div></div>
     </div>
-  </section>
-
-  <section id="o-cat" class="hidden">
-    <div class="carte" style="max-width:640px">
-      <h2>Ajouter une catégorie de travail</h2>
-      <p class="doux">Pour le travail qui n'est pas une commande : nettoyage, préparation d'une livraison… Elle apparaît tout de suite dans les listes.</p>
-      <div class="grille">
-        <div><label for="cLib">Libellé</label><input id="cLib" placeholder="Préparation livraison"></div>
-        <div><label for="cType">Type</label><select id="cType"><option>Interne</option><option>Attente</option></select></div>
+    <div data-vue="paie" class="hidden">
+      <div class="carte" style="max-width:640px">
+        <h2>Pré-paie</h2>
+        <p class="doux">Jours payés, retenues proposées (absence non autorisée, non pointé, mise à pied), retards et heures après l'horaire, pour chaque ouvrier. Résultat dans l'onglet « Pré-paie » du fichier Pointage. Préparée toute seule le 1er du mois ; paie au plus tard le 5.</p>
+        <label for="ppMois">Mois</label><select id="ppMois"></select>
+        <button class="btn" id="ppGo" style="max-width:360px">Préparer ou recalculer</button>
+        <div class="msg" id="mPaie"></div>
+        <p class="doux">Une ligne mise sur « Validé » ou « Payé » n'est plus recalculée. Prime, avance et note saisies à la main restent.</p>
       </div>
-      <button class="btn" id="enrCat" style="max-width:360px">Ajouter</button>
-      <div class="msg" id="mCat"></div>
-      <h3 style="margin-top:18px">Liste actuelle</h3>
-      <div id="lCat" class="vide"></div>
     </div>
   </section>
 
-  <section id="o-paie" class="hidden">
-    <div class="carte" style="max-width:640px">
-      <h2>Pré-paie</h2>
-      <p class="doux">Jours payés, retenues proposées (absence non autorisée, non pointé, mise à pied), retards et heures après l'horaire, pour chaque ouvrier. Résultat dans l'onglet « Pré-paie » du fichier Pointage. Préparée toute seule le 1er du mois ; paie au plus tard le 5.</p>
-      <label for="ppMois">Mois</label><select id="ppMois"></select>
-      <button class="btn" id="ppGo" style="max-width:360px">Préparer ou recalculer</button>
-      <div class="msg" id="mPaie"></div>
-      <p class="doux">Une ligne mise sur « Validé » ou « Payé » n'est plus recalculée. Prime, avance et note saisies à la main restent.</p>
+  <!-- ATELIER -->
+  <section id="e-atelier" class="hidden">
+    <div class="sous" data-espace="atelier">
+      <button data-s="commandes" class="on">Commandes</button><button data-s="besoins">États des besoins</button><button data-s="categories">Catégories</button>
     </div>
-  </section>
-
-  <section id="o-bureau" class="hidden">
-    <div class="carte" style="max-width:640px">
-      <h2>Activer un téléphone bureau</h2>
-      <p class="doux">Sur le téléphone posé à l'atelier, ouvrez <b>app.lamano.africa/bureau.html</b>. Il affiche un code à 6 chiffres : entrez-le ici.</p>
-      <div class="grille">
-        <div><label for="bCode">Code affiché</label><input id="bCode" inputmode="numeric" maxlength="6" placeholder="482913"></div>
-        <div><label for="bLieu">Lieu où il est posé</label><select id="bLieu"></select></div>
-        <div><label for="bNom">Nom</label><input id="bNom" placeholder="Téléphone atelier"></div>
+    <div data-vue="commandes">
+      <div class="tuiles">
+        <a class="tuile" href="https://docs.google.com/forms/d/1x7P0Vj04rhRl5PeGU7YTyHc5fuoHUnP9oP7xfZmj53Q/viewform" target="_blank" rel="noopener"><i class="ti ti-progress-check" aria-hidden="true"></i><b>Changer le statut d'une commande<span class="bientot">formulaire</span></b><span>En attendant l'écran dans l'app.</span></a>
       </div>
-      <button class="btn" id="bGo" style="max-width:360px">Activer</button>
-      <div class="msg" id="mBureau"></div>
     </div>
-    <div class="carte" style="max-width:640px"><h2>Téléphones bureau actifs</h2><div id="lBornes"></div></div>
+    <div data-vue="besoins" class="hidden">
+      <div class="tuiles">
+        <a class="tuile" href="https://docs.google.com/forms/d/1PBsXjpJP92CMtb6eaavILD5Wq4moVWJ_p2ORkn3FAx4/viewform" target="_blank" rel="noopener"><i class="ti ti-package" aria-hidden="true"></i><b>Nouvel état des besoins<span class="bientot">formulaire</span></b><span>En attendant l'écran dans l'app.</span></a>
+      </div>
+    </div>
+    <div data-vue="categories" class="hidden">
+      <div class="carte" style="max-width:640px">
+        <h2>Ajouter une catégorie de travail</h2>
+        <p class="doux">Pour le travail qui n'est pas une commande : nettoyage, préparation d'une livraison… Elle apparaît tout de suite dans les listes.</p>
+        <div class="grille">
+          <div><label for="cLib">Libellé</label><input id="cLib" placeholder="Préparation livraison"></div>
+          <div><label for="cType">Type</label><select id="cType"><option>Interne</option><option>Attente</option></select></div>
+        </div>
+        <button class="btn" id="enrCat" style="max-width:360px">Ajouter</button>
+        <div class="msg" id="mCat"></div>
+        <h3 style="margin-top:18px">Liste actuelle</h3>
+        <div id="lCat" class="vide"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARGENT -->
+  <section id="e-argent" class="hidden">
+    <div class="sous" data-espace="argent"><button data-s="caisse" class="on">Caisse et banque</button></div>
+    <div data-vue="caisse">
+      <div class="tuiles">
+        <a class="tuile" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener"><i class="ti ti-cash" aria-hidden="true"></i><b>Bon d'entrée ou de sortie<span class="bientot">formulaire</span></b><span>Caisse et banque. Le numéro du bon est proposé tout seul.</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- RÉGLAGES -->
+  <section id="e-reglages" class="hidden">
+    <div class="sous" data-espace="reglages"><button data-s="bureaux" class="on">Téléphones bureau</button><button data-s="compte">Mon compte</button></div>
+    <div data-vue="bureaux">
+      <div class="carte" style="max-width:640px">
+        <h2>Activer un téléphone bureau</h2>
+        <p class="doux">Sur le téléphone posé à l'atelier, ouvrez <b>app.lamano.africa/bureau.html</b>. Il affiche un code à 6 chiffres : entrez-le ici.</p>
+        <div class="grille">
+          <div><label for="bCode">Code affiché</label><input id="bCode" inputmode="numeric" maxlength="6" placeholder="482913"></div>
+          <div><label for="bLieu">Lieu où il est posé</label><select id="bLieu"></select></div>
+          <div><label for="bNom">Nom</label><input id="bNom" placeholder="Téléphone atelier"></div>
+        </div>
+        <button class="btn" id="bGo" style="max-width:360px">Activer</button>
+        <div class="msg" id="mBureau"></div>
+      </div>
+      <div class="carte" style="max-width:640px"><h2>Téléphones bureau actifs</h2><div id="lBornes"></div></div>
+    </div>
+    <div data-vue="compte" class="hidden">
+      <div class="carte" style="max-width:640px">
+        <h2 id="compteNom"></h2>
+        <p class="doux" id="compteSites"></p>
+        <button class="btn clair" id="deconnexion" style="max-width:360px"><i class="ti ti-logout" aria-hidden="true"></i>Retirer mon nom de ce téléphone</button>
+      </div>
+    </div>
   </section>
 </main>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=2"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {};
-  var ONGLETS = ['jour', 'histo', 'planning', 'valider', 'absences', 'pour', 'cat', 'paie', 'bureau'];
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences', 'paie'], atelier: ['commandes', 'besoins', 'categories'], argent: ['caisse'], reglages: ['bureaux', 'compte'] };
+  var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
   // appel('fonction', args..., siErreur(texte), siOk(resultat)) : ajoute le jeton du téléphone en premier argument.
@@ -177,13 +211,26 @@
     LM.api.apply(null, [nom, LM.lire(CLE)].concat(args)).then(ok, function (e) { ko(LM.erreurTexte(e)); });
   }
 
-  document.querySelectorAll('#nav button').forEach(function (b) { b.addEventListener('click', function () { ouvrir(b.dataset.o); }); });
-  function ouvrir(o) {
-    document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === o); });
-    ONGLETS.forEach(function (x) { $('o-' + x).classList.toggle('hidden', x !== o); });
-    if (o === 'histo' && !$('hCorps').children.length) historique();
-    try { history.replaceState(null, '', '#' + o); } catch (e) {}
+  /* Navigation : espace (barre du bas) + sous-onglet. Adresse : #espace/sous */
+  function aller(espace, sous) {
+    if (!ESPACES[espace]) espace = 'accueil';
+    var liste = ESPACES[espace];
+    if (liste.length && liste.indexOf(sous) < 0) sous = liste[0];
+    document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.e === espace); });
+    Object.keys(ESPACES).forEach(function (e) { $('e-' + e).classList.toggle('hidden', e !== espace); });
+    if (liste.length) {
+      var sec = $('e-' + espace);
+      sec.querySelectorAll('.sous button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === sous); });
+      sec.querySelectorAll('[data-vue]').forEach(function (v) { v.classList.toggle('hidden', v.dataset.vue !== sous); });
+    }
+    if (sous === 'histo' && !$('hCorps').children.length) historique();
+    try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
+    window.scrollTo(0, 0);
   }
+  document.querySelectorAll('#nav button').forEach(function (b) { b.addEventListener('click', function () { aller(b.dataset.e); }); });
+  document.querySelectorAll('.sous').forEach(function (bar) {
+    bar.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { aller(bar.dataset.espace, b.dataset.s); }); });
+  });
 
   function charger(apres) {
     if (!LM.lire(CLE)) { $('chargement').classList.add('hidden'); $('connexion').classList.remove('hidden'); return; }
@@ -195,9 +242,40 @@
       $('connexion').classList.add('hidden'); $('nav').classList.remove('hidden');
       D = d; $('chargement').classList.add('hidden');
       $('qui').textContent = d.user.nom;
-      remplirJour(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
-      if (!apres) { var h = location.hash.slice(1); ouvrir(ONGLETS.indexOf(h) >= 0 ? h : 'jour'); }
+      $('compteNom').textContent = d.user.nom;
+      $('compteSites').textContent = 'Accès : ' + d.user.sites.join(', ') + '. Site affiché : ' + d.site + '.';
+      remplirJour(); remplirAccueil(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
+      if (!apres) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
     });
+  }
+
+  /* ACCUEIL : chiffres + liste « À faire » */
+  function remplirAccueil() {
+    var j = D.jour, box = $('aFaire'); box.innerHTML = '';
+    var items = [];
+    var maintenant = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' });
+    if (D.aValider.length) items.push(['checklist', D.aValider.length + ' pointage(s) à vérifier', 'equipe', 'presences']);
+    var ouvriers = D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; });
+    var sansPlan = ouvriers.filter(function (g) { return !g.planJ[0]; }).length;
+    if (j.ouvre && sansPlan) items.push(['layout-list', 'Planning du jour : ' + sansPlan + ' ouvrier(s) sans travail prévu', 'equipe', 'planning']);
+    var pasArrives = ouvriers.filter(function (g) { return !g.arrivee; });
+    if (j.ouvre && maintenant > '07:30' && pasArrives.length) items.push(['user-question', pasArrives.length + ' pas encore arrivé(s) : ' + pasArrives.map(function (g) { return g.nom.split(' ')[0]; }).join(', '), 'equipe', 'presences']);
+    D.absences.filter(function (a) { return a.type === 'Maladie' && a.certificat !== 'Oui'; }).forEach(function (a) {
+      items.push(['file-certificate', 'Certificat médical attendu : ' + a.nom, 'equipe', 'absences']);
+    });
+    var jourMois = Number(j.date.slice(8));
+    if (jourMois <= 5) {
+      var m = new Date(j.date + 'T12:00:00'); m = new Date(m.getFullYear(), m.getMonth() - 1, 1);
+      items.push(['cash', 'Pré-paie de ' + NOMS_MOIS[m.getMonth()] + ' à contrôler, paie au plus tard le 5', 'equipe', 'paie']);
+    }
+    if (!items.length) { box.appendChild(el('p', 'Rien à faire pour le moment.', 'vide')).style.padding = '14px 16px'; }
+    items.forEach(function (it) {
+      var b = el('button'); b.appendChild(LM.icone(it[0])); b.appendChild(el('span', it[1]));
+      var f = LM.icone('chevron-right'); f.classList.add('fl'); b.appendChild(f);
+      b.addEventListener('click', function () { aller(it[2], it[3]); });
+      box.appendChild(b);
+    });
+    var p = $('pAccueil'); p.textContent = items.length; p.classList.toggle('hidden', !items.length);
   }
 
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -281,7 +359,7 @@
       t.appendChild(tr);
     });
     var c = $('chiffres'); c.innerHTML = '';
-    [['Présents', pres], ['Retards', ret], ['Absences déclarées', abs], ['Pas encore arrivés', nd], ['À vérifier', D.aValider.length]].forEach(function (x) {
+    [['Présents', pres], ['Retards', ret], ['Absences déclarées', abs], ['Pas encore arrivés', nd]].forEach(function (x) {
       var d = el('div'); d.appendChild(el('b', String(x[1]))); d.appendChild(el('span', x[0])); c.appendChild(d);
     });
   }
@@ -333,7 +411,7 @@
   function remplirValider() {
     var box = $('lVal'); box.innerHTML = ''; decisions = {};
     $('nbVal').textContent = D.aValider.length ? '(' + D.aValider.length + ')' : '';
-    if (!D.aValider.length) { box.appendChild(el('p', 'Rien à vérifier pour le moment.', 'vide')); return; }
+    $('blocVal').classList.toggle('hidden', !D.aValider.length);
     D.aValider.forEach(function (v) {
       decisions[v.cle] = 'Validé';
       var it = el('div', '', 'item');
@@ -416,11 +494,10 @@
 
   function remplirPaie() {
     var s = $('ppMois'); if (s.options.length) return;
-    var noms = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     var a = new Date(D.jour.date + 'T12:00:00');
     [0, 1, 2].forEach(function (k) {
       var d = new Date(a.getFullYear(), a.getMonth() - k, 1);
-      s.appendChild(new Option(noms[d.getMonth()] + ' ' + d.getFullYear() + (k === 0 ? ' (en cours, jusqu\'à hier)' : ''), d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)));
+      s.appendChild(new Option(NOMS_MOIS[d.getMonth()] + ' ' + d.getFullYear() + (k === 0 ? ' (en cours, jusqu\'à hier)' : ''), d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)));
     });
     s.selectedIndex = a.getDate() <= 10 ? 1 : 0;
   }
@@ -460,6 +537,10 @@
     });
   });
 
+  $('deconnexion').addEventListener('click', function () {
+    if (!window.confirm('Retirer votre nom de ce téléphone ? Il faudra retaper matricule et code.')) return;
+    LM.garder(CLE, ''); location.hash = ''; location.reload();
+  });
   $('btnCnx').addEventListener('click', function () {
     var m = $('cMat').value.replace(/\D/g, ''), p = $('cPin').value.replace(/\D/g, '');
     if (!m || p.length !== 4) return msg($('mCnx'), 'Matricule et code à 4 chiffres.', 'err');
