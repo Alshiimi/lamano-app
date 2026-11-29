@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=4">
-<link rel="stylesheet" href="assets/app.css?v=4">
+<link rel="stylesheet" href="assets/icones.css?v=5">
+<link rel="stylesheet" href="assets/app.css?v=5">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -42,13 +42,16 @@
     <div class="chiffres" id="chiffres" style="margin-bottom:18px"></div>
     <h2>À faire</h2>
     <div class="afaire" id="aFaire"></div>
-    <p style="text-align:center;margin-top:18px"><a href="index.html">Pointer moi-même</a></p>
+    <div class="barre" style="justify-content:center;margin-top:18px">
+      <a class="btn clair petit" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i>Nouveau devis (Odoo)</a>
+      <a class="btn clair petit" href="index.html"><i class="ti ti-login" aria-hidden="true"></i>Pointer moi-même</a>
+    </div>
   </section>
 
   <!-- ÉQUIPE -->
   <section id="e-equipe" class="hidden">
     <div class="sous" data-espace="equipe">
-      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="absences">Absences</button><button data-s="paie">Paie</button>
+      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="absences">Absences</button>
     </div>
     <div data-vue="presences">
       <div class="carte hidden" id="blocVal">
@@ -119,24 +122,21 @@
       </div>
       <div class="carte"><h2>En cours et à venir</h2><div id="lAbs"></div></div>
     </div>
-    <div data-vue="paie" class="hidden">
-      <div class="carte" style="max-width:640px">
-        <h2>Pré-paie</h2>
-        <p class="doux">Jours payés, retenues proposées (absence non autorisée, non pointé, mise à pied), retards et heures après l'horaire, pour chaque ouvrier. Résultat dans l'onglet « Pré-paie » du fichier Pointage. Préparée toute seule le 1er du mois ; paie au plus tard le 5.</p>
-        <label for="ppMois">Mois</label><select id="ppMois"></select>
-        <button class="btn" id="ppGo" style="max-width:360px">Préparer ou recalculer</button>
-        <div class="msg" id="mPaie"></div>
-        <p class="doux">Une ligne mise sur « Validé » ou « Payé » n'est plus recalculée. Prime, avance et note saisies à la main restent.</p>
-      </div>
-    </div>
   </section>
 
   <!-- ATELIER -->
   <section id="e-atelier" class="hidden">
     <div class="sous" data-espace="atelier">
-      <button data-s="commandes" class="on">Commandes</button><button data-s="besoins">États des besoins</button><button data-s="categories">Catégories</button>
+      <button data-s="devis" class="on">Devis</button><button data-s="commandes">Commandes</button><button data-s="besoins">Besoins</button><button data-s="categories">Catégories</button>
     </div>
-    <div data-vue="commandes">
+    <div data-vue="devis">
+      <div class="tuiles">
+        <a class="tuile" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i><b>Nouveau devis</b><span>Ouvre Odoo directement sur un devis vierge.</span></a>
+        <a class="tuile" href="https://lamano.odoo.com/odoo/sales" target="_blank" rel="noopener"><i class="ti ti-files" aria-hidden="true"></i><b>Devis et commandes</b><span>La liste dans Odoo : envoyés, confirmés, à facturer.</span></a>
+      </div>
+      <p class="doux" style="margin-top:12px">Dans Odoo, le menu « App LaMano » ramène ici.</p>
+    </div>
+    <div data-vue="commandes" class="hidden">
       <div class="tuiles">
         <a class="tuile" href="https://docs.google.com/forms/d/1x7P0Vj04rhRl5PeGU7YTyHc5fuoHUnP9oP7xfZmj53Q/viewform" target="_blank" rel="noopener"><i class="ti ti-progress-check" aria-hidden="true"></i><b>Changer le statut d'une commande<span class="bientot">formulaire</span></b><span>En attendant l'écran dans l'app.</span></a>
       </div>
@@ -164,10 +164,20 @@
 
   <!-- ARGENT -->
   <section id="e-argent" class="hidden">
-    <div class="sous" data-espace="argent"><button data-s="caisse" class="on">Caisse et banque</button></div>
+    <div class="sous" data-espace="argent"><button data-s="caisse" class="on">Caisse et banque</button><button data-s="paie">Paie</button></div>
     <div data-vue="caisse">
       <div class="tuiles">
         <a class="tuile" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener"><i class="ti ti-cash" aria-hidden="true"></i><b>Bon d'entrée ou de sortie<span class="bientot">formulaire</span></b><span>Caisse et banque. Le numéro du bon est proposé tout seul.</span></a>
+      </div>
+    </div>
+    <div data-vue="paie" class="hidden">
+      <div class="carte" style="max-width:640px">
+        <h2>Pré-paie</h2>
+        <p class="doux">Jours payés, retenues proposées (absence non autorisée, non pointé, mise à pied), retards et heures après l'horaire, pour chaque ouvrier. Résultat dans l'onglet « Pré-paie » du fichier Pointage. Préparée toute seule le 1er du mois ; paie au plus tard le 5.</p>
+        <label for="ppMois">Mois</label><select id="ppMois"></select>
+        <button class="btn" id="ppGo" style="max-width:360px">Préparer ou recalculer</button>
+        <div class="msg" id="mPaie"></div>
+        <p class="doux">Une ligne mise sur « Validé » ou « Payé » n'est plus recalculée. Prime, avance et note saisies à la main restent.</p>
       </div>
     </div>
   </section>
@@ -204,12 +214,12 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=4"></script>
+<script src="assets/app.js?v=5"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {};
-  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences', 'paie'], atelier: ['commandes', 'besoins', 'categories'], argent: ['caisse'], reglages: ['bureaux', 'compte'] };
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'paie'], reglages: ['bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
@@ -274,7 +284,7 @@
     var jourMois = Number(j.date.slice(8));
     if (jourMois <= 5) {
       var m = new Date(j.date + 'T12:00:00'); m = new Date(m.getFullYear(), m.getMonth() - 1, 1);
-      items.push(['cash', 'Pré-paie de ' + NOMS_MOIS[m.getMonth()] + ' à contrôler, paie au plus tard le 5', 'equipe', 'paie']);
+      items.push(['cash', 'Pré-paie de ' + NOMS_MOIS[m.getMonth()] + ' à contrôler, paie au plus tard le 5', 'argent', 'paie']);
     }
     if (!items.length) { box.appendChild(el('p', 'Rien à faire pour le moment.', 'vide')).style.padding = '14px 16px'; }
     items.forEach(function (it) {
