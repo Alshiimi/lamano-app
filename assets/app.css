@@ -182,3 +182,22 @@ body.dir { padding-bottom: 74px; }
 .releve-ligne { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--trait); }
 .releve-ligne:last-child { border-bottom: 0; }
 .releve-ligne b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Saisie d'un bon */
+.etiquette { display: block; font-weight: 700; margin: 14px 0 6px; }
+.etiquette + .choix { margin-top: 0; }
+.choix button { min-height: 44px; font-size: 16px; }
+.choix button:disabled { opacity: .4; cursor: default; }
+.bon-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bon-numero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 16px; padding: 12px 14px; background: var(--bois-pale); border-radius: 10px; }
+.bon-numero .doux { flex: 1 0 100%; color: var(--bois-fonce); }
+.bon-numero b { font: 600 26px var(--serif); font-variant-numeric: tabular-nums; }
+.bon-numero .lien { padding: 0; font-size: 15px; margin-left: auto; }
+.montant { display: flex; gap: 8px; align-items: stretch; }
+.montant input { flex: 1; min-width: 0; font: 600 26px var(--serif); font-variant-numeric: tabular-nums; }
+.montant .choix { margin: 0; flex: 0 0 112px; }
+.bon-fait { text-align: center; padding: 8px 0 4px; }
+.bon-fait > i { font-size: 54px; color: var(--vert); }
+.bon-fait > span { display: block; font-weight: 700; color: #0b6b50; }
+.bon-num { display: block; font: 600 42px/1.1 var(--serif); font-variant-numeric: tabular-nums; margin: 6px 0; }
+.bon-fait .msg { text-align: left; }

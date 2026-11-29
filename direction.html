@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=7">
-<link rel="stylesheet" href="assets/app.css?v=7">
+<link rel="stylesheet" href="assets/icones.css?v=8">
+<link rel="stylesheet" href="assets/app.css?v=8">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -169,7 +169,42 @@
       <div class="barre">
         <div class="choix" style="margin:0;flex:0 0 auto" id="regChoix"><button class="p on" data-r="Caisse">Caisse</button><button class="p" data-r="Banque">Banque</button></div>
         <select id="caMois" style="flex:1;min-width:150px"></select>
-        <a class="btn petit" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</a>
+        <button class="btn petit" id="bnOuvrir"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</button>
+      </div>
+      <div class="carte hidden" id="bnCarte">
+        <div class="bon-tete"><h2>Nouveau bon</h2><button class="lien" id="bnFermer">Fermer</button></div>
+        <div id="bnForm">
+          <div class="grille">
+            <div><span class="etiquette">Registre</span><div class="choix" id="bnReg"><button class="p" data-v="Caisse">Caisse</button><button class="p" data-v="Banque">Banque</button></div></div>
+            <div><span class="etiquette">Mouvement</span><div class="choix" id="bnSens"><button class="v" data-v="Entrée">Entrée</button><button class="r" data-v="Sortie">Sortie</button></div></div>
+          </div>
+          <div class="bon-numero"><span class="doux">N° à écrire sur le bon papier</span><b id="bnNumAff">…</b><button class="lien" id="bnNumAutre">Le bon a déjà un numéro</button></div>
+          <div id="bnBlocNum" class="hidden"><label for="bnNum">Numéro écrit sur le bon</label><input id="bnNum" placeholder="B.S. 223" autocomplete="off"></div>
+          <div class="grille">
+            <div><label for="bnDate">Date</label><input type="date" id="bnDate"></div>
+            <div><label for="bnCat">Catégorie</label><select id="bnCat"><option value="">Choisis d'abord Entrée ou Sortie</option></select></div>
+          </div>
+          <div id="bnBlocCmd" class="hidden"><label for="bnCmd">Commande</label><select id="bnCmd"></select></div>
+          <label for="bnMontant">Montant</label>
+          <div class="montant"><input id="bnMontant" inputmode="decimal" placeholder="0" autocomplete="off"><div class="choix" id="bnDev"><button class="p on" data-v="USD">$</button><button class="p" data-v="CDF">FC</button></div></div>
+          <p class="doux hidden" id="bnAideDev"></p>
+          <div id="bnBlocChange" class="hidden"><label for="bnChange">Monnaie rendue en francs <span class="doux">(facultatif)</span></label><input id="bnChange" inputmode="numeric" placeholder="25 000" autocomplete="off"></div>
+          <div class="grille">
+            <div><label for="bnTiers">Client ou fournisseur</label><input id="bnTiers" autocomplete="off"></div>
+            <div><label for="bnDes">Désignation</label><input id="bnDes" placeholder="Ce qui a été payé ou reçu" autocomplete="off"></div>
+          </div>
+          <button class="btn" id="bnGo" disabled><i class="ti ti-check" aria-hidden="true"></i><span id="bnGoTxt">Enregistrer le bon</span></button>
+          <div class="msg" id="mBon"></div>
+          <a class="btn clair hidden" id="bnSecours" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener">Utiliser le formulaire Google</a>
+        </div>
+        <div id="bnFait" class="hidden bon-fait" role="status">
+          <i class="ti ti-circle-check" aria-hidden="true"></i>
+          <span>Bon enregistré</span>
+          <b class="bon-num" id="bnFaitNum"></b>
+          <p>Écris ce numéro sur le bon papier.</p>
+          <p class="msg info" id="bnFaitNote"></p>
+          <div class="barre" style="justify-content:center"><button class="btn petit" id="bnEncore"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</button><button class="btn petit clair" id="bnFini">Fermer</button></div>
+        </div>
       </div>
       <div class="carte releve" id="caReleve"></div>
       <div class="carte" style="padding:6px 14px"><div id="caListe"><p class="vide">Chargement…</p></div></div>
@@ -219,7 +254,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=7"></script>
+<script src="assets/app.js?v=8"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -340,6 +375,99 @@
     });
   });
   $('caMois').addEventListener('change', function () { chargerCaisse($('caMois').value); });
+
+  /* ARGENT : saisie d'un bon (transmis au script Comptabilité, qui numérote, écrit et prévient Telegram) */
+  var BN = { prep: null, reg: '', sens: '', dev: 'USD', envoi: false };
+  function bnChoix(id, v) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); }); }
+  function bnTypeNum() { return BN.reg === 'Banque' ? 'TB' : (BN.sens === 'Entrée' ? 'BE' : (BN.sens === 'Sortie' ? 'BS' : '')); }
+  function bnNombre(s, entier) { s = String(s || '').trim(); s = entier ? s.replace(/[^\d]/g, '') : s.replace(/[\s\u202f$]/g, '').replace(',', '.'); return s === '' ? NaN : Number(s); }
+  function bnMaj() {
+    var p = BN.prep, cat = $('bnCat').value;
+    var t = bnTypeNum();
+    $('bnNumAff').textContent = !p ? '…' : (t ? p.prochains[t] : 'Choisis le mouvement');
+    // Catégories selon le mouvement
+    var liste = !p || !BN.sens ? [] : (BN.sens === 'Entrée' ? p.entrees : p.sorties);
+    var sel = $('bnCat');
+    if (sel.dataset.pour !== BN.sens + '|' + (p ? 1 : 0)) {
+      sel.innerHTML = ''; sel.dataset.pour = BN.sens + '|' + (p ? 1 : 0);
+      sel.appendChild(new Option(!BN.sens ? 'Choisis d\'abord Entrée ou Sortie' : 'Choisir…', ''));
+      liste.forEach(function (c) { sel.appendChild(new Option(c, c)); });
+      sel.value = liste.indexOf(cat) >= 0 ? cat : '';
+      cat = sel.value;
+    }
+    // Commande pour les acomptes et soldes clients
+    var cmds = !p ? [] : (cat === 'Acomptes clients' ? p.commandesAcompte : (cat === 'Solde client (livraison)' ? p.commandesSolde : null));
+    $('bnBlocCmd').classList.toggle('hidden', !cmds);
+    var sc = $('bnCmd');
+    if (cmds && sc.dataset.pour !== cat) {
+      var garde = sc.value; sc.innerHTML = ''; sc.dataset.pour = cat;
+      sc.appendChild(new Option(cmds.length ? 'Choisir la commande…' : 'Aucune commande ouverte', ''));
+      cmds.forEach(function (c) { sc.appendChild(new Option(c, c)); });
+      sc.value = cmds.indexOf(garde) >= 0 ? garde : '';
+    }
+    // Francs : Caisse seulement, et pas pour les catégories en dollars
+    var usdSeul = p && p.usdSeulement.indexOf(cat) >= 0;
+    var fcPossible = BN.reg === 'Caisse' && !usdSeul;
+    if (!fcPossible) BN.dev = 'USD';
+    bnChoix('bnDev', BN.dev);
+    $('bnDev').querySelector('[data-v="CDF"]').disabled = !fcPossible;
+    $('bnAideDev').classList.toggle('hidden', fcPossible || !BN.reg);
+    $('bnAideDev').textContent = BN.reg === 'Banque' ? 'Banque : en dollars uniquement.' : (usdSeul ? '« ' + cat + ' » s\'encode en dollars (convertir au taux LaMano).' : '');
+    var change = BN.reg === 'Caisse' && BN.sens === 'Sortie' && BN.dev === 'USD' && !usdSeul;
+    $('bnBlocChange').classList.toggle('hidden', !change);
+    if (!change) $('bnChange').value = '';
+    // Bouton : rappelle ce qui va être enregistré
+    var m = bnNombre($('bnMontant').value, BN.dev === 'CDF');
+    var pret = p && BN.reg && BN.sens && cat && m >= 1 && $('bnDes').value.trim() && (!cmds || $('bnCmd').value) && !BN.envoi;
+    $('bnGo').disabled = !pret;
+    $('bnGoTxt').textContent = BN.envoi ? 'Enregistrement…' : (BN.sens && m >= 1 ? 'Enregistrer ' + (BN.sens === 'Entrée' ? 'l\'entrée' : 'la sortie') + ' de ' + argent$(m) + (BN.dev === 'CDF' ? ' FC' : ' $') : 'Enregistrer le bon');
+  }
+  function bnOuvrir() {
+    BN.prep = null; BN.reg = caReg; BN.sens = ''; BN.dev = 'USD'; BN.envoi = false;
+    ['bnNum', 'bnMontant', 'bnChange', 'bnTiers', 'bnDes'].forEach(function (i) { $(i).value = ''; });
+    $('bnBlocNum').classList.add('hidden'); $('bnNumAutre').classList.remove('hidden');
+    $('bnCat').dataset.pour = ''; $('bnCmd').dataset.pour = '';
+    $('bnDate').value = D.jour.date; $('bnDate').max = D.jour.date;
+    bnChoix('bnReg', BN.reg); bnChoix('bnSens', '');
+    $('bnForm').classList.remove('hidden'); $('bnFait').classList.add('hidden'); $('bnCarte').classList.remove('hidden');
+    msg($('mBon'), 'Préparation du bon…', 'info');
+    bnMaj();
+    $('bnCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('bnSecours').classList.add('hidden');
+    appel('dirBonPrep', D.site, function (e) { msg($('mBon'), e, 'err'); $('bnSecours').classList.remove('hidden'); }, function (r) { BN.prep = r; msg($('mBon'), ''); bnMaj(); });
+  }
+  $('bnOuvrir').addEventListener('click', bnOuvrir);
+  $('bnEncore').addEventListener('click', bnOuvrir);
+  [$('bnFermer'), $('bnFini')].forEach(function (b) { b.addEventListener('click', function () { $('bnCarte').classList.add('hidden'); }); });
+  $('bnNumAutre').addEventListener('click', function () { $('bnBlocNum').classList.remove('hidden'); $('bnNumAutre').classList.add('hidden'); $('bnNum').focus(); });
+  [['bnReg', 'reg'], ['bnSens', 'sens'], ['bnDev', 'dev']].forEach(function (x) {
+    document.querySelectorAll('#' + x[0] + ' button').forEach(function (b) {
+      b.addEventListener('click', function () { BN[x[1]] = b.dataset.v; bnChoix(x[0], b.dataset.v); bnMaj(); });
+    });
+  });
+  ['bnCat', 'bnCmd', 'bnMontant', 'bnDes', 'bnDate'].forEach(function (i) { $(i).addEventListener('input', bnMaj); $(i).addEventListener('change', bnMaj); });
+  $('bnGo').addEventListener('click', function () {
+    if ($('bnGo').disabled) return;
+    var t = bnTypeNum(), autre = $('bnNum').value.trim();
+    var bon = {
+      registre: BN.reg, sens: BN.sens, date: $('bnDate').value, piece: autre || BN.prep.prochains[t], categorie: $('bnCat').value,
+      commande: $('bnBlocCmd').classList.contains('hidden') ? '' : $('bnCmd').value, tiers: $('bnTiers').value.trim(),
+      designation: $('bnDes').value.trim(), montant: $('bnMontant').value.trim(), devise: BN.dev, change: $('bnChange').value.trim()
+    };
+    BN.envoi = true; bnMaj(); msg($('mBon'), '');
+    appel('dirBonEnregistrer', D.site, bon, function (e) { BN.envoi = false; bnMaj(); msg($('mBon'), e, 'err'); }, function (r) {
+      BN.envoi = false;
+      $('bnFaitNum').textContent = r.numero;
+      var notes = [];
+      if (r.note) notes.push('Numéro changé : « ' + (autre || BN.prep.prochains[t]) + ' » était déjà pris ou ne correspondait pas au type de bon.');
+      if (r.reste !== null && r.reste !== undefined) notes.push(r.reste > 0 ? 'Reste à payer sur ' + bon.commande + ' : ' + argent$(r.reste) + ' $.' : bon.commande + ' est payée en entier.');
+      $('bnFaitNote').textContent = notes.join(' ');
+      $('bnFaitNote').classList.toggle('hidden', !notes.length);
+      $('bnForm').classList.add('hidden'); $('bnFait').classList.remove('hidden');
+      if (caReg !== bon.registre) { caReg = bon.registre; document.querySelectorAll('#regChoix button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === caReg); }); }
+      chargerCaisse(bon.date.slice(0, 7));
+    });
+  });
 
   /* ACCUEIL : chiffres + liste « À faire » */
   function remplirAccueil() {
