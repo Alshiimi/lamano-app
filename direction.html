@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=13">
-<link rel="stylesheet" href="assets/app.css?v=13">
+<link rel="stylesheet" href="assets/icones.css?v=14">
+<link rel="stylesheet" href="assets/app.css?v=14">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -159,7 +159,8 @@
           <div><label for="chDesc">Description du projet</label><input id="chDesc" autocomplete="off" placeholder="Table 8 places"></div>
           <div><label for="chTaille">Taille de commande</label><select id="chTaille"></select></div>
           <div><label for="chType">Type</label><select id="chType"></select></div>
-          <div><label for="chBois">Bois acheté nécessaire (m³)</label><input id="chBois" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+          <div><label for="chBois">Bois neuf à acheter (m³)</label><input id="chBois" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+          <div><label for="chChutes">Chutes réutilisées (m³) <span class="doux">facultatif</span></label><input id="chChutes" inputmode="decimal" placeholder="0" autocomplete="off"></div>
           <div><label for="chAutres">Autres matières et accessoires ($)</label><input id="chAutres" inputmode="decimal" placeholder="0" autocomplete="off"></div>
         </div>
         <details class="plis"><summary>Éléments à l'unité (portes, fauteuils)</summary>
@@ -323,7 +324,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=13"></script>
+<script src="assets/app.js?v=14"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -705,28 +706,29 @@
       chCalc();
     });
   }
-  function chDonnees() { return { bois: chNum('chBois'), autres: chNum('chAutres'), pg: chNum('chPg'), pm: chNum('chPm'), pp: chNum('chPp'), f: chNum('chF'), taille: $('chTaille').value }; }
+  function chDonnees() { return { bois: chNum('chBois'), chutes: chNum('chChutes'), autres: chNum('chAutres'), pg: chNum('chPg'), pm: chNum('chPm'), pp: chNum('chPp'), f: chNum('chF'), taille: $('chTaille').value }; }
   function chPrix(d, prixEss) {
     var R = CH.R, forfait = (R.tailles.filter(function (x) { return x.nom === d.taille; })[0] || {}).forfait || 0;
-    var cout = d.bois * prixEss + d.autres + d.pg * R.unites.pg + d.pm * R.unites.pm + d.pp * R.unites.pp + d.f * R.unites.f + forfait;
-    var plancher = cout / (1 - R.margeCible);
-    return { cout: cout, plancher: plancher, affiche: Math.ceil(plancher * (1 + R.margeNego) / R.arrondi) * R.arrondi };
+    var cout = (d.bois + d.chutes) * prixEss + d.autres + d.pg * R.unites.pg + d.pm * R.unites.pm + d.pp * R.unites.pp + d.f * R.unites.f + forfait;
+    var plancher = cout / (1 - R.margeCible); // chutes comptées comme du neuf dans le prix
+    return { cout: cout - d.chutes * prixEss, plancher: plancher, affiche: Math.ceil(plancher * (1 + R.margeNego) / R.arrondi) * R.arrondi };
   }
   function chCalc() {
     if (!CH.R) return;
     var d = chDonnees(), box = $('chRes'); box.innerHTML = '';
-    var rien = !d.bois && !d.autres && !d.pg && !d.pm && !d.pp && !d.f;
+    var bois = d.bois + d.chutes;
+    var rien = !bois && !d.autres && !d.pg && !d.pm && !d.pp && !d.f;
     if (rien || !d.taille) {
       var h0 = el('div', '', 'releve-haut'); h0.appendChild(el('span', !d.taille && !rien ? 'Choisis la taille de commande pour ajouter le forfait atelier.' : 'Le comparatif s\'affiche ici dès qu\'il y a quelque chose à chiffrer.', 'doux')); box.appendChild(h0);
     } else {
-      var lignes = d.bois > 0 ? CH.R.essences.map(function (e) { var p = chPrix(d, e.prix); p.nom = e.nom; return p; }).sort(function (a, b) { return a.affiche - b.affiche; })
+      var lignes = bois > 0 ? CH.R.essences.map(function (e) { var p = chPrix(d, e.prix); p.nom = e.nom; return p; }).sort(function (a, b) { return a.affiche - b.affiche; })
         : [(function () { var p = chPrix(d, 0); p.nom = 'Sans bois'; return p; })()];
-      if (d.bois > 0 && !lignes.some(function (x) { return x.nom === CH.essence; })) CH.essence = '';
+      if (bois > 0 && !lignes.some(function (x) { return x.nom === CH.essence; })) CH.essence = '';
       var tete = el('div', '', 'ch-ligne ch-tete'); ['Essence', 'Coût', 'Minimum', 'Affiché'].forEach(function (x) { tete.appendChild(el('span', x)); }); box.appendChild(tete);
       lignes.forEach(function (x) {
-        var choisie = d.bois > 0 && x.nom === CH.essence;
+        var choisie = bois > 0 && x.nom === CH.essence;
         var b = el('button', '', 'ch-ligne' + (choisie ? ' on' : '')); b.type = 'button';
-        if (d.bois <= 0) b.disabled = true;
+        if (bois <= 0) b.disabled = true;
         b.setAttribute('aria-pressed', choisie ? 'true' : 'false');
         b.appendChild(el('span', (choisie ? '✓ ' : '') + x.nom));
         b.appendChild(el('span', argent$(Math.round(x.cout)) + ' $'));
@@ -735,24 +737,24 @@
         b.addEventListener('click', function () { CH.essence = x.nom; chCalc(); });
         box.appendChild(b);
       });
-      if (d.bois > 0) box.appendChild(el('p', CH.essence ? 'Essence retenue : ' + CH.essence + '. Elle est écrite dans le Journal avec le coût du bois.' : 'Touche l\'essence retenue pour le client.', 'doux ch-aide'));
+      if (bois > 0) box.appendChild(el('p', (CH.essence ? 'Essence retenue : ' + CH.essence + '. Elle est écrite dans le Journal avec le coût du bois.' : 'Touche l\'essence retenue pour le client.') + (d.chutes > 0 ? ' Chutes : comptées comme du neuf dans le prix, pas dans le coût (colonne Coût).' : ''), 'doux ch-aide'));
     }
-    var pret = CH.R && !rien && d.taille && $('chClient').value.trim() && $('chDesc').value.trim() && (d.bois <= 0 || CH.essence) && !CH.envoi;
+    var pret = CH.R && !rien && d.taille && $('chClient').value.trim() && $('chDesc').value.trim() && (bois <= 0 || CH.essence) && !CH.envoi;
     $('chGo').disabled = !pret;
     $('chGoTxt').textContent = CH.envoi ? 'Création…' : ($('chClient').value.trim() && $('chDesc').value.trim() ? 'Créer « ' + $('chClient').value.trim() + ' - ' + $('chDesc').value.trim() + ' »' : 'Créer la commande dans le Journal');
   }
   // 'input' seulement pour les champs texte : un recalcul au 'change' (quand on quitte le champ) reconstruirait le tableau sous le doigt.
-  ['chClient', 'chDesc', 'chBois', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF'].forEach(function (i) { $(i).addEventListener('input', chCalc); });
+  ['chClient', 'chDesc', 'chBois', 'chChutes', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF'].forEach(function (i) { $(i).addEventListener('input', chCalc); });
   $('chTaille').addEventListener('change', chCalc);
   $('chGo').addEventListener('click', function () {
     if ($('chGo').disabled) return;
     var d = chDonnees();
     var envoi = { client: $('chClient').value, description: $('chDesc').value, type: $('chType').value, taille: d.taille, date: $('chDate').value, odoo: $('chOdoo').value,
-      bois: d.bois, autres: d.autres, pg: d.pg, pm: d.pm, pp: d.pp, f: d.f, jours: $('chJours').value, effectif: $('chEff').value, essence: d.bois > 0 ? CH.essence : '' };
+      bois: d.bois, chutes: d.chutes, autres: d.autres, pg: d.pg, pm: d.pm, pp: d.pp, f: d.f, jours: $('chJours').value, effectif: $('chEff').value, essence: (d.bois + d.chutes) > 0 ? CH.essence : '' };
     CH.envoi = true; chCalc(); msg($('mCh'), 'Création dans le Journal…', 'info');
     appel('dirChiffrageCreer', D.site, envoi, function (e) { CH.envoi = false; chCalc(); msg($('mCh'), e, 'err'); }, function (r) {
       CH.envoi = false;
-      ['chClient', 'chDesc', 'chBois', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF', 'chOdoo', 'chJours', 'chEff'].forEach(function (i) { $(i).value = ''; });
+      ['chClient', 'chDesc', 'chBois', 'chChutes', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF', 'chOdoo', 'chJours', 'chEff'].forEach(function (i) { $(i).value = ''; });
       $('chTaille').value = ''; CH.essence = ''; $('chDate').value = D.jour.date;
       chCalc();
       msg($('mCh'), 'Commande « ' + r.nom + ' » créée dans le Journal (ligne ' + r.ligne + '). Les prix sont partis sur Telegram. Elle apparaît dans Commandes > Proformas.', 'ok');
