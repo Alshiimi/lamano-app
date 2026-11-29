@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#faf6ef">
+<title>LaMano · Téléphone bureau</title>
+<link rel="icon" href="assets/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/icones.css">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .code6 { font: 600 52px/1 var(--serif); letter-spacing: 8px; text-align: center; color: var(--bois-fonce); margin: 14px 0; font-variant-numeric: tabular-nums; }
+  .pos { text-align: center; color: var(--gris); font-size: 14px; margin-top: 10px; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .deux .btn { margin-top: 10px; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<header class="tete"><div class="dans"><img class="logo" src="assets/logo-kinshasa.png" alt="LaMano Kinshasa"><span class="qui" id="hLieu">Téléphone bureau</span></div></header>
+<main>
+  <section id="e-charge" class="carte" style="margin-top:14px">Chargement…</section>
+
+  <section id="e-activation" class="hidden" style="margin-top:14px">
+    <div class="carte">
+      <h2>Activer ce téléphone</h2>
+      <p>Dans l'App Direction, onglet <b>Téléphone bureau</b>, entrez ce code :</p>
+      <div class="code6" id="code6">······</div>
+      <p class="doux">Le code change toutes les 15 minutes. Cette page passe toute seule à l'écran de pointage.</p>
+    </div>
+  </section>
+
+  <section id="e-accueil" class="hidden">
+    <div class="horloge" id="horloge">--:--</div>
+    <div class="date" id="date"></div>
+    <button class="btn arrivee" data-type="Arrivée"><i class="ti ti-login" aria-hidden="true"></i>Arrivée</button>
+    <button class="btn sortie" data-type="Sortie"><i class="ti ti-logout" aria-hidden="true"></i>Sortie</button>
+    <div class="pos" id="pos">Recherche de la position…</div>
+  </section>
+
+  <section id="e-ident" class="hidden" style="margin-top:14px">
+    <h2 id="identTitre">Arrivée</h2>
+    <div class="camera" id="cam"><video id="video" playsinline muted></video><div class="viseur"></div><div class="aide">Montrez votre badge</div></div>
+    <div class="deux">
+      <label class="btn clair" for="photo" style="margin-top:10px"><i class="ti ti-camera" aria-hidden="true"></i>Photo</label>
+      <button class="btn clair" id="versCode"><i class="ti ti-numbers" aria-hidden="true"></i>Code</button>
+    </div>
+    <input type="file" id="photo" accept="image/*" capture="environment">
+    <button class="btn clair" data-retour>Annuler</button>
+    <div class="msg" id="msgIdent"></div>
+  </section>
+
+  <section id="e-code" class="hidden" style="margin-top:14px">
+    <div class="carte">
+      <h2 id="codeTitre">Arrivée</h2>
+      <label for="cMat">Matricule</label><div class="mat"><span>LM</span><input id="cMat" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="008"></div>
+      <label for="cPin">Code secret</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <button class="btn" id="okCode">Continuer</button>
+      <div class="msg" id="msgCode"></div>
+    </div>
+    <button class="btn clair" data-retour>Annuler</button>
+  </section>
+
+  <section id="e-attente" class="carte hidden" style="margin-top:14px"><p id="attenteTxt">Vérification…</p></section>
+
+  <section id="e-confirm" class="hidden" style="margin-top:14px">
+    <div class="carte">
+      <h1 id="cfNom"></h1>
+      <div class="ligne-etat"><span id="cfType"></span><b id="cfHeure"></b></div>
+      <div id="cfTravail"></div>
+      <div class="msg" id="msgConfirm"></div>
+    </div>
+    <div class="deux">
+      <button class="btn arrivee" id="cfOk" style="padding:18px"><i class="ti ti-check" aria-hidden="true"></i>Confirmer</button>
+      <button class="btn clair" data-retour style="margin-top:14px">Annuler</button>
+    </div>
+  </section>
+
+  <section id="e-resultat" class="hidden" style="margin-top:14px">
+    <div class="resultat" id="resBloc"><i id="resIcone" aria-hidden="true"></i><h2 id="resTitre"></h2><p id="resTexte"></p></div>
+  </section>
+</main>
+<script src="assets/jsQR.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  var $ = LM.$, CLE = 'lamano_borne';
+  var jeton = '', type = 'Arrivée', ident = null, pos = null, minuterie = null, sondage = null, scanner = null, occupe = false;
+  LM.horloge('horloge', 'date');
+
+  function ecran(id) {
+    document.querySelectorAll('main > section').forEach(function (s) { s.classList.toggle('hidden', s.id !== 'e-' + id); });
+    if (id !== 'ident' && scanner) scanner.arreter();
+  }
+  function delai(f, ms) { clearTimeout(minuterie); minuterie = setTimeout(f, ms); }
+  function panne(e) { resultat(false, e && e.serveur ? e.message : 'Pas de connexion internet', e && e.serveur ? '' : 'Réessayez dans un instant.'); }
+
+  /* Activation */
+  function demarrer() {
+    jeton = LM.lire(CLE);
+    if (!jeton) return demander();
+    LM.api('bureauEtat', jeton).then(function (r) {
+      if (r.active) return actif(r);
+      if (r.code) { $('code6').textContent = r.code; ecran('activation'); sonder(); return; }
+      demander();
+    }, function () { setTimeout(demarrer, 15000); });
+  }
+  function demander() {
+    LM.api('bureauDemande').then(function (r) {
+      if (!r.ok) { $('code6').textContent = '------'; ecran('activation'); setTimeout(demarrer, 60000); return; }
+      LM.garder(CLE, r.jeton); jeton = r.jeton; $('code6').textContent = r.code; ecran('activation'); sonder();
+    }, function () { setTimeout(demarrer, 15000); });
+  }
+  function sonder() {
+    clearInterval(sondage);
+    var debut = Date.now();
+    sondage = setInterval(function () {
+      if (Date.now() - debut > 15 * 60000) { clearInterval(sondage); LM.garder(CLE, ''); return demander(); }
+      LM.api('bureauEtat', jeton).then(function (r) {
+        if (r.active) { clearInterval(sondage); actif(r); }
+        else if (r.inconnu) { clearInterval(sondage); LM.garder(CLE, ''); demander(); }
+      }, function () {});
+    }, 4000);
+  }
+  function actif(r) { $('hLieu').textContent = r.nom + ' · ' + r.lieu; accueil(); suivrePosition(); }
+
+  /* Accueil et position */
+  function accueil() { clearTimeout(minuterie); ident = null; occupe = false; $('cMat').value = ''; $('cPin').value = ''; $('photo').value = ''; ecran('accueil'); }
+  function suivrePosition() {
+    if (!navigator.geolocation) { $('pos').textContent = 'Localisation indisponible sur ce téléphone.'; return; }
+    navigator.geolocation.watchPosition(function (p) {
+      pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() };
+      $('pos').textContent = 'Position OK (±' + Math.round(p.coords.accuracy) + ' m)';
+    }, function () { $('pos').textContent = 'Position introuvable : activez la localisation et autorisez-la pour ce site.'; },
+    { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+    document.addEventListener('visibilitychange', function () { try { if (document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} });
+  }
+  function avecPosition(f) {
+    if (pos && Date.now() - pos.t < 120000) return f(pos);
+    if (!navigator.geolocation) return f({});
+    navigator.geolocation.getCurrentPosition(function (p) {
+      pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; f(pos);
+    }, function () { f({}); }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 });
+  }
+
+  document.querySelectorAll('#e-accueil .btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      type = b.dataset.type; $('identTitre').textContent = type; $('codeTitre').textContent = type;
+      LM.msg($('msgIdent'), ''); ecran('ident'); delai(accueil, 60000);
+      scanner = scanner || new LM.Scanner($('video'));
+      scanner.demarrer(function (texte) {
+        if (occupe) return;
+        var code = (decodeURIComponent(texte).match(/LM\d{3}-[A-Z0-9]{3}/i) || [])[0];
+        if (!code) { LM.msg($('msgIdent'), 'Ce code QR n\'est pas un badge LaMano.', 'err'); return; }
+        identifier({ badge: code.toUpperCase() });
+      }).catch(function () {
+        $('cam').classList.add('hidden');
+        LM.msg($('msgIdent'), 'Caméra en direct refusée : utilisez « Photo » ou « Code ».', 'info');
+      });
+    });
+  });
+  document.querySelectorAll('[data-retour]').forEach(function (b) { b.addEventListener('click', accueil); });
+  $('versCode').addEventListener('click', function () { LM.msg($('msgCode'), ''); ecran('code'); delai(accueil, 60000); setTimeout(function () { $('cMat').focus(); }, 100); });
+
+  $('photo').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    $('attenteTxt').textContent = 'Lecture du badge…'; ecran('attente');
+    LM.lirePhoto(f).then(function (lu) {
+      var code = (decodeURIComponent(lu).match(/LM\d{3}-[A-Z0-9]{3}/i) || [])[0];
+      if (!code) return resultat(false, 'Badge pas lu', lu ? 'Ce code QR n\'est pas un badge LaMano.' : 'Reprenez la photo plus près, bien à plat, avec de la lumière.');
+      identifier({ badge: code.toUpperCase() });
+    }, function () { resultat(false, 'Photo illisible', 'Utilisez « Code ».'); });
+  });
+
+  $('okCode').addEventListener('click', function () {
+    var m = $('cMat').value.replace(/\D/g, ''), p = $('cPin').value.replace(/\D/g, '');
+    if (!m || p.length !== 4) return LM.msg($('msgCode'), 'Matricule et code à 4 chiffres.', 'err');
+    identifier({ matricule: m, pin: p });
+  });
+
+  function identifier(id) {
+    occupe = true;
+    $('attenteTxt').textContent = 'Vérification…'; ecran('attente');
+    LM.api('bureauIdentifier', jeton, id, type).then(function (r) {
+      if (r.reactiver) { LM.garder(CLE, ''); return demarrer(); }
+      if (!r.ok) return resultat(false, r.msg, '');
+      ident = r; confirmer(r);
+    }, panne);
+  }
+
+  /* Confirmation */
+  function confirmer(r) {
+    $('cfNom').textContent = r.nom;
+    $('cfType').textContent = r.type; $('cfHeure').textContent = r.heure;
+    LM.msg($('msgConfirm'), '');
+    var box = $('cfTravail'); box.innerHTML = '';
+    if (r.type === 'Sortie') {
+      if (r.sansArrivee) box.appendChild(LM.el('p', 'Pas d\'arrivée pointée aujourd\'hui : le responsable vérifiera.', 'doux'));
+      r.plan.forEach(function (x) {
+        box.appendChild(LM.el('label', 'Travail ' + x.demi.toLowerCase()));
+        var s = document.createElement('select'); s.dataset.demi = x.demi;
+        s.appendChild(new Option('Choisir…', ''));
+        var g = {};
+        r.projets.forEach(function (p) {
+          if (!g[p.groupe]) { g[p.groupe] = document.createElement('optgroup'); g[p.groupe].label = p.groupe; s.appendChild(g[p.groupe]); }
+          g[p.groupe].appendChild(new Option(p.valeur, p.valeur));
+        });
+        s.appendChild(new Option('Autre / je ne sais pas', 'Autre (à attribuer)'));
+        if (x.prevu && !Array.prototype.some.call(s.options, function (o) { return o.value === x.prevu; })) s.appendChild(new Option(x.prevu, x.prevu));
+        s.value = x.prevu || '';
+        box.appendChild(s);
+      });
+    }
+    ecran('confirm'); delai(accueil, 45000);
+  }
+  $('cfOk').addEventListener('click', function () {
+    if (!ident) return accueil();
+    var confirm = {}, manque = false;
+    document.querySelectorAll('#cfTravail select').forEach(function (s) { if (s.value) confirm[s.dataset.demi] = s.value; else manque = true; });
+    if (ident.type === 'Sortie' && manque) return LM.msg($('msgConfirm'), 'Choisissez le travail du jour.', 'err');
+    $('attenteTxt').textContent = 'Enregistrement…'; ecran('attente');
+    var tk = ident.ticket;
+    avecPosition(function (p) {
+      LM.api('bureauPointer', jeton, tk, { lat: p.lat, lng: p.lng, acc: p.acc, confirm: confirm }).then(function (r) {
+        if (r.reactiver) { LM.garder(CLE, ''); return demarrer(); }
+        if (!r.ok) return resultat(false, r.msg, '');
+        resultat(true, r.type + ' enregistrée', (r.prenom ? r.prenom + ', ' : '') + r.heure + (r.retard ? ' · retard ' + r.retard + ' min' : '') + (r.statut === 'À vérifier' ? ' · à vérifier' : ''));
+      }, panne);
+    });
+  });
+
+  function resultat(ok, titre, detail) {
+    $('resBloc').className = 'resultat ' + (ok ? 'ok' : 'err');
+    $('resIcone').className = 'ti ' + (ok ? 'ti-circle-check' : 'ti-circle-x');
+    $('resTitre').textContent = titre; $('resTexte').textContent = detail || '';
+    ecran('resultat');
+    delai(accueil, ok ? 4000 : 6000);
+  }
+
+  demarrer();
+})();
+</script>
+</body>
+</html>

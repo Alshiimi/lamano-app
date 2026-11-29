@@ -1,0 +1,115 @@
+/* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
+(function () {
+  var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
+
+  // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
+  function api(action) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var minuteur = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
+    return fetch(URL_API, {
+      method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ a: action, args: args })
+    }).then(function (r) {
+      clearTimeout(minuteur);
+      if (!r.ok) throw new Error('reseau');
+      return r.json();
+    }, function () { clearTimeout(minuteur); throw new Error('reseau'); }).then(function (rep) {
+      if (!rep.ok) { var e = new Error(rep.err || 'Erreur'); e.serveur = true; throw e; }
+      return rep.r;
+    });
+  }
+
+  function lire(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function garder(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function msg(el, texte, classe) { el.textContent = texte || ''; el.className = 'msg ' + (texte ? (classe || '') : ''); }
+  function el(tag, texte, classe) { var e = document.createElement(tag); if (texte !== undefined && texte !== null) e.textContent = texte; if (classe) e.className = classe; return e; }
+  function icone(nom) { var i = document.createElement('i'); i.className = 'ti ti-' + nom; i.setAttribute('aria-hidden', 'true'); return i; }
+  function erreurTexte(e) { return e && e.serveur ? e.message : 'Pas de connexion internet. Réessayez dans un instant.'; }
+
+  function horloge(idH, idD) {
+    function tic() {
+      var d = new Date();
+      if ($(idH)) $(idH).textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' });
+      if (idD && $(idD)) $(idD).textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Kinshasa' });
+    }
+    tic(); setInterval(tic, 5000);
+  }
+
+  // Lecture de QR en direct avec la caméra arrière. onCode(texte) est appelé une fois par lecture.
+  function Scanner(video) {
+    this.video = video; this.flux = null; this.actif = false; this.dernier = ''; this.quand = 0;
+    this.canvas = document.createElement('canvas');
+    this.detecteur = null;
+    try { if ('BarcodeDetector' in window) this.detecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {}
+  }
+  Scanner.prototype.demarrer = function (onCode) {
+    var s = this;
+    s.onCode = onCode;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('camera'));
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
+      .then(function (flux) {
+        s.flux = flux; s.video.srcObject = flux; s.video.setAttribute('playsinline', ''); s.video.muted = true;
+        return s.video.play();
+      }).then(function () { s.actif = true; s.boucle(); });
+  };
+  Scanner.prototype.boucle = function () {
+    var s = this;
+    if (!s.actif) return;
+    var suite = function () { if (s.actif) setTimeout(function () { s.boucle(); }, 220); };
+    var v = s.video;
+    if (!v.videoWidth) return suite();
+    var trouve = function (texte) {
+      if (!texte) return;
+      var t = Date.now();
+      if (texte === s.dernier && t - s.quand < 4000) return;
+      s.dernier = texte; s.quand = t;
+      if (navigator.vibrate) try { navigator.vibrate(80); } catch (e) {}
+      s.onCode(texte);
+    };
+    if (s.detecteur) {
+      s.detecteur.detect(v).then(function (codes) { if (codes && codes.length) trouve(codes[0].rawValue); suite(); }, function () { s.detecteur = null; suite(); });
+      return;
+    }
+    if (typeof window.jsQR === 'function') {
+      var k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+      var c = s.canvas; c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      var ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(v, 0, 0, c.width, c.height);
+      var r = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+      if (r && r.data) trouve(r.data);
+    }
+    suite();
+  };
+  Scanner.prototype.arreter = function () {
+    this.actif = false;
+    if (this.flux) this.flux.getTracks().forEach(function (t) { t.stop(); });
+    this.flux = null; this.video.srcObject = null;
+  };
+
+  // Lecture d'un QR sur une photo (secours quand la caméra en direct est refusée).
+  function lirePhoto(fichier) {
+    return new Promise(function (ok, ko) {
+      if (typeof window.jsQR !== 'function') return ko(new Error('lecteur'));
+      var url = URL.createObjectURL(fichier), img = new Image();
+      img.onload = function () {
+        var lu = '';
+        [1600, 1200, 900, 700, 500, 350].some(function (taille) {
+          var k = Math.min(1, taille / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          var ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
+          var r = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+          lu = r && r.data ? r.data : '';
+          return !!lu;
+        });
+        URL.revokeObjectURL(url); ok(lu);
+      };
+      img.onerror = function () { ko(new Error('photo')); };
+      img.src = url;
+    });
+  }
+
+  window.LM = { api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto };
+})();

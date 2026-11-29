@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf6ef">
+<title>LaMano · Pointage</title>
+<link rel="icon" href="assets/icone.png">
+<link rel="apple-touch-icon" href="assets/icone.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/icones.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="tete"><div class="dans"><img class="logo" src="assets/logo-kinshasa.png" alt="LaMano Kinshasa"><span class="qui" id="qui"></span></div></header>
+<main>
+  <div class="horloge" id="horloge">--:--</div>
+  <div class="date" id="date"></div>
+  <span class="lieu hidden" id="lieu"><i class="ti ti-map-pin" aria-hidden="true"></i><span id="lieuNom"></span></span>
+
+  <section id="chargement" class="carte" style="margin-top:14px"><p>Chargement…</p></section>
+
+  <section id="connexion" class="carte hidden" style="margin-top:14px">
+    <h2>Première connexion</h2>
+    <p class="doux">Une seule fois sur ce téléphone.</p>
+    <label for="mat">Votre matricule</label>
+    <div class="mat"><span>LM</span><input id="mat" inputmode="numeric" maxlength="3" placeholder="012" autocomplete="off"></div>
+    <label for="pin">Votre code secret</label>
+    <input id="pin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <button class="btn" id="btnConnexion"><i class="ti ti-login-2" aria-hidden="true"></i>Valider</button>
+    <div class="msg" id="msgConnexion"></div>
+  </section>
+
+  <section id="principal" class="hidden" style="margin-top:14px">
+    <div class="carte">
+      <h2 id="bonjour"></h2>
+      <div class="ligne-etat"><span><i class="ti ti-login" aria-hidden="true"></i> Arrivée</span><b id="hArr">–</b></div>
+      <div class="ligne-etat"><span><i class="ti ti-logout" aria-hidden="true"></i> Sortie</span><b id="hSor">–</b></div>
+    </div>
+    <div class="carte hidden" id="blocTravail">
+      <h2>Travail du jour</h2>
+      <p class="doux">Vérifiez, corrigez si besoin, puis pointez votre sortie.</p>
+      <div id="listeTravail"></div>
+    </div>
+    <div class="carte hidden" id="blocScan">
+      <div class="camera"><video id="video" playsinline muted></video><div class="viseur"></div><div class="aide">Visez le code QR du bureau</div></div>
+      <button class="btn clair" id="btnStopScan">Annuler</button>
+    </div>
+    <div id="blocAction">
+      <p id="consigne"></p>
+      <button class="btn bleu hidden" id="btnScanner"><i class="ti ti-qrcode" aria-hidden="true"></i>Scanner le QR du bureau</button>
+      <button class="btn hidden" id="btnPointer"></button>
+      <button class="btn clair hidden" id="btnDeplacement"><i class="ti ti-plane" aria-hidden="true"></i><span></span></button>
+      <div class="msg" id="msgAction"></div>
+    </div>
+    <p style="text-align:center"><button class="lien" id="changer">Pas vous ? Changer de personne</button></p>
+  </section>
+
+  <section id="resultat" class="hidden" style="margin-top:14px">
+    <div class="resultat" id="resBloc"><i id="resIcone" aria-hidden="true"></i><h2 id="resTitre"></h2><p id="resTexte"></p></div>
+    <button class="btn clair" id="btnRetour">Retour</button>
+  </section>
+</main>
+<script src="assets/jsQR.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  var $ = LM.$, CLE = 'lamano_appareil', FILE = 'lamano_file';
+  var Q = (new URLSearchParams(location.search).get('q') || '').replace(/[^A-Za-z0-9]/g, '');
+  var etat = null, scanner = null;
+  LM.horloge('horloge', 'date');
+
+  function montrer(id) { ['chargement', 'connexion', 'principal', 'resultat'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+
+  function charger() {
+    montrer('chargement');
+    $('chargement').firstElementChild.textContent = 'Chargement…';
+    LM.api('terrainInit', Q, LM.lire(CLE)).then(afficher, function (e) { $('chargement').firstElementChild.textContent = LM.erreurTexte(e); });
+  }
+
+  function afficher(r) {
+    etat = r;
+    $('lieu').classList.toggle('hidden', !r.qr);
+    if (r.qr) $('lieuNom').textContent = r.qr.libelle;
+    if (r.appareilInconnu) LM.garder(CLE, '');
+    if (!r.user) { montrer('connexion'); if (r.erreur) LM.msg($('msgConnexion'), r.erreur, 'err'); return; }
+    viderFile();
+    var u = r.user;
+    montrer('principal');
+    $('qui').textContent = u.matricule;
+    $('bonjour').textContent = 'Bonjour ' + u.prenom;
+    $('hArr').textContent = u.arrivee || '–';
+    $('hSor').textContent = u.sortie || '–';
+    var prochain = !u.arrivee ? 'Arrivée' : (!u.sortie ? 'Sortie' : '');
+    ['btnPointer', 'btnDeplacement', 'btnScanner', 'blocTravail'].forEach(function (x) { $(x).classList.add('hidden'); });
+    LM.msg($('msgAction'), '');
+    if (r.erreur) { $('consigne').textContent = r.erreur; }
+    if (!prochain) { $('consigne').textContent = 'Journée terminée. Merci et à demain.'; return; }
+    if (prochain === 'Sortie') construireTravail(u);
+    if (r.qr && !r.erreur) {
+      $('consigne').textContent = '';
+      var b = $('btnPointer'); b.innerHTML = ''; b.appendChild(LM.icone(prochain === 'Arrivée' ? 'login' : 'logout'));
+      b.appendChild(document.createTextNode(prochain === 'Arrivée' ? 'Pointer mon arrivée' : 'Pointer ma sortie'));
+      b.className = 'btn ' + (prochain === 'Arrivée' ? 'arrivee' : 'sortie');
+    } else {
+      if (!r.erreur) $('consigne').textContent = 'Pour pointer, scannez le code QR du bureau.';
+      $('btnScanner').classList.remove('hidden');
+    }
+    if (u.direction) {
+      $('btnDeplacement').querySelector('span').textContent = 'Pointer mon ' + prochain.toLowerCase() + ' « En déplacement »';
+      $('btnDeplacement').classList.remove('hidden');
+    }
+    $('btnPointer').dataset.type = prochain;
+  }
+
+  function construireTravail(u) {
+    var box = $('listeTravail'); box.innerHTML = '';
+    u.plan.forEach(function (p) {
+      box.appendChild(LM.el('label', p.demi));
+      var s = document.createElement('select'); s.dataset.demi = p.demi;
+      s.appendChild(new Option('Choisir…', ''));
+      var g = {};
+      u.projets.forEach(function (x) {
+        if (!g[x.groupe]) { g[x.groupe] = document.createElement('optgroup'); g[x.groupe].label = x.groupe; s.appendChild(g[x.groupe]); }
+        g[x.groupe].appendChild(new Option(x.valeur, x.valeur));
+      });
+      s.appendChild(new Option('Autre / je ne sais pas', 'Autre (à attribuer)'));
+      if (p.prevu) {
+        if (!Array.prototype.some.call(s.options, function (o) { return o.value === p.prevu; })) s.appendChild(new Option(p.prevu, p.prevu));
+        s.value = p.prevu;
+      }
+      box.appendChild(s);
+    });
+    $('blocTravail').classList.remove('hidden');
+  }
+  function travailChoisi() {
+    var c = {}, manque = false;
+    document.querySelectorAll('#listeTravail select').forEach(function (s) { if (!s.value) manque = true; c[s.dataset.demi] = s.value; });
+    return manque ? null : c;
+  }
+
+  // Scanner le QR du bureau sans quitter l'app
+  $('btnScanner').addEventListener('click', function () {
+    $('blocScan').classList.remove('hidden'); $('blocAction').classList.add('hidden');
+    scanner = scanner || new LM.Scanner($('video'));
+    scanner.demarrer(function (texte) {
+      var m = texte.match(/[?&]q=([A-Za-z0-9]+)/);
+      if (!m) { LM.msg($('msgAction'), 'Ce code QR n\'est pas celui du bureau.', 'err'); return; }
+      arreterScan(); Q = m[1];
+      history.replaceState(null, '', '?q=' + Q);
+      charger();
+    }).catch(function () {
+      arreterScan();
+      LM.msg($('msgAction'), 'Caméra refusée. Autorisez la caméra pour ce site, ou scannez le QR avec l\'appareil photo du téléphone.', 'err');
+    });
+  });
+  function arreterScan() { if (scanner) scanner.arreter(); $('blocScan').classList.add('hidden'); $('blocAction').classList.remove('hidden'); }
+  $('btnStopScan').addEventListener('click', arreterScan);
+
+  function boutons(actifs) { $('btnPointer').disabled = !actifs; $('btnDeplacement').disabled = !actifs; }
+
+  function pointer(deplacement) {
+    var type = $('btnPointer').dataset.type;
+    var d = { appareil: LM.lire(CLE), q: Q, type: type, deplacement: !!deplacement, heureAppareil: Date.now() };
+    if (type === 'Sortie') {
+      var c = travailChoisi();
+      if (!c) { LM.msg($('msgAction'), 'Choisissez le travail du matin' + (etat.user.demi.length > 1 ? ' et de l\'après-midi.' : '.'), 'err'); return; }
+      d.confirm = c;
+    }
+    boutons(false);
+    LM.msg($('msgAction'), 'Recherche de votre position…', 'info');
+    var envoyer = function () {
+      LM.msg($('msgAction'), 'Envoi…', 'info');
+      LM.api('terrainPointer', d).then(function (r) {
+        boutons(true);
+        if (r.reconnecter) { LM.garder(CLE, ''); charger(); return; }
+        resultat(r.ok, r.ok ? r.type + ' enregistrée' : 'Pointage refusé', r.msg);
+      }, function (e) {
+        boutons(true);
+        if (e.serveur) { resultat(false, 'Pointage refusé', e.message); return; }
+        mettreEnFile(d);
+        resultat(true, 'Gardé sur le téléphone', 'Pas de réseau. Le pointage partira tout seul dès que la connexion revient. Rouvrez l\'app plus tard.');
+      });
+    };
+    if (!navigator.geolocation) { envoyer(); return; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      d.lat = p.coords.latitude; d.lng = p.coords.longitude; d.acc = p.coords.accuracy; envoyer();
+    }, function () {
+      if (deplacement) { envoyer(); return; }
+      boutons(true);
+      LM.msg($('msgAction'), 'Position introuvable. Autorisez la localisation pour ce site, puis réessayez.', 'err');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+
+  function mettreEnFile(d) { var f = []; try { f = JSON.parse(LM.lire(FILE) || '[]'); } catch (e) {} f.push(d); LM.garder(FILE, JSON.stringify(f)); }
+  function viderFile() {
+    var f = []; try { f = JSON.parse(LM.lire(FILE) || '[]'); } catch (e) {}
+    if (!f.length) return;
+    LM.garder(FILE, '');
+    f.forEach(function (d) { LM.api('terrainPointer', d).catch(function (e) { if (!e.serveur) mettreEnFile(d); }); });
+  }
+
+  function resultat(ok, titre, texte) {
+    montrer('resultat');
+    $('resBloc').className = 'resultat ' + (ok ? 'ok' : 'err');
+    $('resIcone').className = 'ti ' + (ok ? 'ti-circle-check' : 'ti-circle-x');
+    $('resTitre').textContent = titre; $('resTexte').textContent = texte || '';
+  }
+
+  $('btnConnexion').addEventListener('click', function () {
+    var m = $('mat').value.replace(/\D/g, ''), p = $('pin').value.replace(/\D/g, '');
+    if (!m) return LM.msg($('msgConnexion'), 'Tapez votre matricule (les chiffres après LM).', 'err');
+    if (p.length !== 4) return LM.msg($('msgConnexion'), 'Le code secret a 4 chiffres.', 'err');
+    $('btnConnexion').disabled = true; LM.msg($('msgConnexion'), 'Vérification…', 'info');
+    LM.api('terrainConnexion', m, p).then(function (r) {
+      $('btnConnexion').disabled = false;
+      if (!r.ok) { $('pin').value = ''; return LM.msg($('msgConnexion'), r.msg, 'err'); }
+      LM.garder(CLE, r.appareil); charger();
+    }, function (e) { $('btnConnexion').disabled = false; LM.msg($('msgConnexion'), LM.erreurTexte(e), 'err'); });
+  });
+  $('btnPointer').addEventListener('click', function () { pointer(false); });
+  $('btnDeplacement').addEventListener('click', function () { pointer(true); });
+  $('btnRetour').addEventListener('click', charger);
+  $('changer').addEventListener('click', function () {
+    if (window.confirm('Retirer votre nom de ce téléphone ? Il faudra retaper matricule et code.')) { LM.garder(CLE, ''); charger(); }
+  });
+  window.addEventListener('online', viderFile);
+  charger();
+})();
+</script>
+</body>
+</html>

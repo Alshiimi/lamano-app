@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf6ef">
+<title>LaMano · Direction</title>
+<link rel="icon" href="assets/icone.png">
+<link rel="apple-touch-icon" href="assets/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/icones.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="tete"><div class="dans"><img class="logo" src="assets/logo-kinshasa.png" alt="LaMano Kinshasa"><span class="qui" id="qui">Direction</span></div></header>
+<nav class="onglets hidden" id="nav"><div class="dans">
+  <button data-o="jour" class="on"><i class="ti ti-sun" aria-hidden="true"></i>Aujourd'hui</button>
+  <button data-o="histo"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Historique</button>
+  <button data-o="planning"><i class="ti ti-layout-list" aria-hidden="true"></i>Planning</button>
+  <button data-o="valider"><i class="ti ti-checklist" aria-hidden="true"></i>À valider <span id="nbVal"></span></button>
+  <button data-o="absences"><i class="ti ti-calendar-off" aria-hidden="true"></i>Absences</button>
+  <button data-o="pour"><i class="ti ti-user-check" aria-hidden="true"></i>Pointer pour</button>
+  <button data-o="cat"><i class="ti ti-tags" aria-hidden="true"></i>Catégories</button>
+  <button data-o="paie"><i class="ti ti-cash" aria-hidden="true"></i>Paie</button>
+  <button data-o="bureau"><i class="ti ti-device-mobile" aria-hidden="true"></i>Téléphone bureau</button>
+</div></nav>
+<main class="large">
+  <div class="carte" id="chargement">Chargement…</div>
+  <div class="carte hidden" id="erreur"></div>
+
+  <section class="carte hidden" id="connexion" style="max-width:480px">
+    <h2>Connexion</h2>
+    <p class="doux">Une seule fois sur ce téléphone. Même matricule et même code que pour le pointage.</p>
+    <label for="cMat">Matricule</label><div class="mat"><span>LM</span><input id="cMat" inputmode="numeric" maxlength="3" placeholder="002" autocomplete="off"></div>
+    <label for="cPin">Code secret</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="4">
+    <button class="btn" id="btnCnx"><i class="ti ti-login-2" aria-hidden="true"></i>Se connecter</button>
+    <div class="msg" id="mCnx"></div>
+  </section>
+
+  <section id="o-jour" class="hidden">
+    <h1 id="titreJour"></h1>
+    <div class="chiffres" id="chiffres" style="margin-bottom:14px"></div>
+    <div class="carte">
+      <table><thead><tr><th>Nom</th><th>Arrivée</th><th>Sortie</th><th class="cache-mobile">Situation</th><th></th></tr></thead><tbody id="tJour"></tbody></table>
+      <div class="msg" id="mJour"></div>
+    </div>
+    <p style="text-align:center"><a href="index.html">Pointer moi-même</a></p>
+  </section>
+
+  <section id="o-histo" class="hidden">
+    <div class="carte">
+      <h2>Historique des présences</h2>
+      <div class="barre">
+        <input type="date" id="hDu"> <span>au</span> <input type="date" id="hAu">
+        <button class="btn petit" id="hVoir">Afficher</button>
+        <button class="btn clair petit" id="h7">7 derniers jours</button>
+        <button class="btn clair petit" id="hMois">Ce mois</button>
+      </div>
+      <div class="defile"><table class="histo"><thead id="hTete"></thead><tbody id="hCorps"></tbody></table></div>
+      <p class="doux">Heure d'arrivée · heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touchez une case pour le détail et le travail du jour.</p>
+      <div class="msg" id="mHisto"></div>
+    </div>
+  </section>
+
+  <section id="o-planning" class="hidden">
+    <div class="carte">
+      <h2>Planning du jour</h2>
+      <div class="barre">
+        <button class="btn clair petit" id="commeHier"><i class="ti ti-copy" aria-hidden="true"></i>Comme hier</button>
+        <select id="toutSur"></select>
+        <button class="btn clair petit" id="appliquerTous">Tout le monde sur ce travail</button>
+      </div>
+      <div class="defile"><table><thead><tr><th>Nom</th><th id="thM">Matin</th><th id="thA">Après-midi</th></tr></thead><tbody id="tPlan"></tbody></table></div>
+      <button class="btn" id="enrPlan" style="max-width:360px">Enregistrer le planning</button>
+      <div class="msg" id="mPlan"></div>
+    </div>
+  </section>
+
+  <section id="o-valider" class="hidden">
+    <div class="carte">
+      <h2>À vérifier</h2>
+      <div id="lVal"></div>
+      <div class="barre">
+        <button class="btn clair petit" id="toutValider">Tout mettre sur « Valider »</button>
+        <button class="btn petit" id="enrVal">Enregistrer les décisions</button>
+      </div>
+      <div class="msg" id="mVal"></div>
+    </div>
+  </section>
+
+  <section id="o-absences" class="hidden">
+    <div class="carte">
+      <h2>Déclarer une absence ou une mission</h2>
+      <div class="grille">
+        <div><label for="aPers">Personne</label><select id="aPers"></select></div>
+        <div><label for="aType">Type</label><select id="aType">
+          <option>Autorisée</option><option>Maladie</option><option>Non autorisée</option><option>Mise à pied</option><option>Mission</option><option>Déplacement</option><option>Longue absence</option>
+        </select></div>
+        <div><label for="aDu">Du</label><input type="date" id="aDu"></div>
+        <div><label for="aAu">Au (facultatif)</label><input type="date" id="aAu"><div class="doux" id="aideAu"></div></div>
+        <div id="blocLieu" class="hidden"><label for="aLieu">Lieu de la mission</label><select id="aLieu"></select></div>
+        <div><label for="aMotif">Motif</label><input id="aMotif" placeholder="Facultatif"></div>
+      </div>
+      <button class="btn" id="enrAbs" style="max-width:360px">Enregistrer</button>
+      <div class="msg" id="mAbs"></div>
+    </div>
+    <div class="carte"><h2>En cours et à venir</h2><div id="lAbs"></div></div>
+  </section>
+
+  <section id="o-pour" class="hidden">
+    <div class="carte" style="max-width:560px">
+      <h2>Pointer pour un employé</h2>
+      <p class="doux">Seulement si son téléphone est en panne et que le téléphone bureau n'est pas disponible. Le pointage part en vérification.</p>
+      <div class="grille">
+        <div><label for="pPers">Personne</label><select id="pPers"></select></div>
+        <div><label for="pType">Type</label><select id="pType"><option>Arrivée</option><option>Sortie</option></select></div>
+      </div>
+      <label for="pMotif">Motif (obligatoire)</label><input id="pMotif" placeholder="Téléphone sans batterie">
+      <button class="btn" id="enrPour">Enregistrer le pointage</button>
+      <div class="msg" id="mPour"></div>
+    </div>
+  </section>
+
+  <section id="o-cat" class="hidden">
+    <div class="carte" style="max-width:640px">
+      <h2>Ajouter une catégorie de travail</h2>
+      <p class="doux">Pour le travail qui n'est pas une commande : nettoyage, préparation d'une livraison… Elle apparaît tout de suite dans les listes.</p>
+      <div class="grille">
+        <div><label for="cLib">Libellé</label><input id="cLib" placeholder="Préparation livraison"></div>
+        <div><label for="cType">Type</label><select id="cType"><option>Interne</option><option>Attente</option></select></div>
+      </div>
+      <button class="btn" id="enrCat" style="max-width:360px">Ajouter</button>
+      <div class="msg" id="mCat"></div>
+      <h3 style="margin-top:18px">Liste actuelle</h3>
+      <div id="lCat" class="vide"></div>
+    </div>
+  </section>
+
+  <section id="o-paie" class="hidden">
+    <div class="carte" style="max-width:640px">
+      <h2>Pré-paie</h2>
+      <p class="doux">Jours payés, retenues proposées (absence non autorisée, non pointé, mise à pied), retards et heures après l'horaire, pour chaque ouvrier. Résultat dans l'onglet « Pré-paie » du fichier Pointage. Préparée toute seule le 1er du mois ; paie au plus tard le 5.</p>
+      <label for="ppMois">Mois</label><select id="ppMois"></select>
+      <button class="btn" id="ppGo" style="max-width:360px">Préparer ou recalculer</button>
+      <div class="msg" id="mPaie"></div>
+      <p class="doux">Une ligne mise sur « Validé » ou « Payé » n'est plus recalculée. Prime, avance et note saisies à la main restent.</p>
+    </div>
+  </section>
+
+  <section id="o-bureau" class="hidden">
+    <div class="carte" style="max-width:640px">
+      <h2>Activer un téléphone bureau</h2>
+      <p class="doux">Sur le téléphone posé à l'atelier, ouvrez <b>app.lamano.africa/bureau.html</b>. Il affiche un code à 6 chiffres : entrez-le ici.</p>
+      <div class="grille">
+        <div><label for="bCode">Code affiché</label><input id="bCode" inputmode="numeric" maxlength="6" placeholder="482913"></div>
+        <div><label for="bLieu">Lieu où il est posé</label><select id="bLieu"></select></div>
+        <div><label for="bNom">Nom</label><input id="bNom" placeholder="Téléphone atelier"></div>
+      </div>
+      <button class="btn" id="bGo" style="max-width:360px">Activer</button>
+      <div class="msg" id="mBureau"></div>
+    </div>
+    <div class="carte" style="max-width:640px"><h2>Téléphones bureau actifs</h2><div id="lBornes"></div></div>
+  </section>
+</main>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
+  var D = null, decisions = {};
+  var ONGLETS = ['jour', 'histo', 'planning', 'valider', 'absences', 'pour', 'cat', 'paie', 'bureau'];
+  function msg(e, t, c) { LM.msg(e, t, c); }
+  function tag(t, c) { return el('span', t, 'tag ' + c); }
+  // appel('fonction', args..., siErreur(texte), siOk(resultat)) : ajoute le jeton du téléphone en premier argument.
+  function appel(nom) {
+    var args = Array.prototype.slice.call(arguments, 1), ok = args.pop(), ko = args.pop();
+    LM.api.apply(null, [nom, LM.lire(CLE)].concat(args)).then(ok, function (e) { ko(LM.erreurTexte(e)); });
+  }
+
+  document.querySelectorAll('#nav button').forEach(function (b) { b.addEventListener('click', function () { ouvrir(b.dataset.o); }); });
+  function ouvrir(o) {
+    document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === o); });
+    ONGLETS.forEach(function (x) { $('o-' + x).classList.toggle('hidden', x !== o); });
+    if (o === 'histo' && !$('hCorps').children.length) historique();
+    try { history.replaceState(null, '', '#' + o); } catch (e) {}
+  }
+
+  function charger(apres) {
+    if (!LM.lire(CLE)) { $('chargement').classList.add('hidden'); $('connexion').classList.remove('hidden'); return; }
+    appel('dirInit', '', function (e) {
+      $('chargement').classList.add('hidden');
+      if (e.indexOf('non reconnu') >= 0) { LM.garder(CLE, ''); $('connexion').classList.remove('hidden'); return; }
+      $('erreur').classList.remove('hidden'); $('erreur').textContent = e;
+    }, function (d) {
+      $('connexion').classList.add('hidden'); $('nav').classList.remove('hidden');
+      D = d; $('chargement').classList.add('hidden');
+      $('qui').textContent = d.user.nom;
+      remplirJour(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
+      if (!apres) { var h = location.hash.slice(1); ouvrir(ONGLETS.indexOf(h) >= 0 ? h : 'jour'); }
+    });
+  }
+
+  function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function periode(n) { var a = new Date(); $('hDu').value = iso(new Date(a.getTime() - (n - 1) * 86400000)); $('hAu').value = iso(a); }
+  periode(7);
+  $('h7').addEventListener('click', function () { periode(7); historique(); });
+  $('hMois').addEventListener('click', function () { var a = new Date(); $('hDu').value = iso(new Date(a.getFullYear(), a.getMonth(), 1)); $('hAu').value = iso(a); historique(); });
+  $('hVoir').addEventListener('click', historique);
+  function historique() {
+    msg($('mHisto'), 'Chargement…', 'info');
+    appel('dirHistorique', D ? D.site : '', $('hDu').value, $('hAu').value, function (e) { msg($('mHisto'), e, 'err'); }, function (h) {
+      msg($('mHisto'), '');
+      var tete = $('hTete'), corps = $('hCorps'); tete.innerHTML = ''; corps.innerHTML = '';
+      var tr = el('tr'); tr.appendChild(el('th', 'Nom', 'nom'));
+      h.jours.forEach(function (j) { tr.appendChild(el('th', new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'numeric' }))); });
+      ['Présent', 'Retards', 'Absent'].forEach(function (x) { tr.appendChild(el('th', x)); });
+      tete.appendChild(tr);
+      var auj = iso(new Date());
+      h.lignes.forEach(function (l) {
+        var r = el('tr'); r.appendChild(el('td', l.nom, 'nom'));
+        l.cases.forEach(function (c, i) {
+          var td;
+          if (c.arrivee) { td = el('td', c.arrivee + ' · ' + (c.sortie || '–'), c.retard ? 'c-or' : 'c-ok'); if (c.retard) td.title = 'Retard ' + c.retard + ' min'; }
+          else if (c.absence) td = el('td', c.absence, 'c-gr');
+          else if (h.jours[i] <= auj) td = el('td', 'Non pointé', 'c-err');
+          else td = el('td', '');
+          td.style.cursor = 'pointer';
+          (function (c, jour, nom) {
+            td.addEventListener('click', function () {
+              var dt = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+              msg($('mHisto'), nom + ' · ' + dt + ' : ' + (c.arrivee ? 'arrivée ' + c.arrivee + (c.retard ? ' (retard ' + c.retard + ' min)' : '') + ', sortie ' + (c.sortie || 'non pointée') : (c.absence || 'pas de pointage')) + '. Travail : ' + (c.travail || 'non renseigné') + '.', 'info');
+            });
+          })(c, h.jours[i], l.nom);
+          r.appendChild(td);
+        });
+        [l.presents, l.retards, l.absents].forEach(function (n) { r.appendChild(el('td', String(n))); });
+        corps.appendChild(r);
+      });
+      if (!h.jours.length) msg($('mHisto'), 'Aucun jour ouvré sur cette période.', 'info');
+    });
+  }
+
+  function optionsProjets(sel, valeur) {
+    sel.innerHTML = '';
+    sel.appendChild(new Option('—', ''));
+    var g = {};
+    D.projets.forEach(function (p) {
+      if (!g[p.groupe]) { g[p.groupe] = document.createElement('optgroup'); g[p.groupe].label = p.groupe; sel.appendChild(g[p.groupe]); }
+      g[p.groupe].appendChild(new Option(p.valeur, p.valeur));
+    });
+    if (valeur && !Array.prototype.some.call(sel.options, function (o) { return o.value === valeur; })) sel.appendChild(new Option(valeur, valeur));
+    sel.value = valeur || '';
+  }
+
+  function remplirJour() {
+    var j = D.jour, t = $('tJour'); t.innerHTML = '';
+    $('titreJour').textContent = new Date(j.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + (j.ouvre ? '' : (j.ferie ? ' · jour férié' : ' · jour non ouvré'));
+    var pres = 0, ret = 0, abs = 0, nd = 0;
+    D.gens.filter(function (g) { return g.pointe; }).forEach(function (g) {
+      var tr = el('tr');
+      tr.appendChild(el('td', g.nom));
+      var tdA = el('td', g.arrivee || '–'); if (g.retard) { tdA.appendChild(document.createTextNode(' ')); tdA.appendChild(tag('+' + g.retard + ' min', 't-or')); ret++; }
+      tr.appendChild(tdA);
+      tr.appendChild(el('td', g.sortie || '–'));
+      var tdS = el('td', '', 'cache-mobile');
+      if (g.arrivee) { tdS.appendChild(tag('Présent', 't-ok')); pres++; }
+      else if (g.absence) { tdS.appendChild(tag(g.absence, 't-gr')); abs++; }
+      else { tdS.appendChild(tag('Pas encore arrivé', 't-err')); nd++; }
+      tr.appendChild(tdS);
+      var tdB = el('td');
+      if (g.retard) {
+        var b = el('button', 'Justifier', 'btn clair petit');
+        b.addEventListener('click', function () {
+          var m = window.prompt('Motif du retard justifié pour ' + g.nom + ' :');
+          if (!m) return;
+          appel('dirJustifierRetard', D.site, g.matricule, D.jour.date, m, function (e) { msg($('mJour'), e, 'err'); }, function () { msg($('mJour'), 'Retard justifié.', 'ok'); charger(true); });
+        });
+        tdB.appendChild(b);
+      }
+      tr.appendChild(tdB);
+      t.appendChild(tr);
+    });
+    var c = $('chiffres'); c.innerHTML = '';
+    [['Présents', pres], ['Retards', ret], ['Absences déclarées', abs], ['Pas encore arrivés', nd], ['À vérifier', D.aValider.length]].forEach(function (x) {
+      var d = el('div'); d.appendChild(el('b', String(x[1]))); d.appendChild(el('span', x[0])); c.appendChild(d);
+    });
+  }
+
+  function remplirPlanning() {
+    var demi = D.jour.demi, t = $('tPlan'); t.innerHTML = '';
+    $('thA').classList.toggle('hidden', demi.length < 2);
+    D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION'; }).forEach(function (g) {
+      var tr = el('tr'); tr.dataset.m = g.matricule;
+      var td = el('td', g.nom);
+      if (g.absence) { td.appendChild(el('br')); td.appendChild(tag(g.absence, 't-gr')); }
+      tr.appendChild(td);
+      demi.forEach(function (d, i) {
+        var c = el('td'), s = el('select'); s.dataset.demi = d;
+        optionsProjets(s, g.planJ[i]); c.appendChild(s);
+        if (g.confJ[i] && g.confJ[i] !== g.planJ[i]) c.appendChild(el('div', 'Déclaré : ' + g.confJ[i], 'doux'));
+        tr.appendChild(c);
+      });
+      t.appendChild(tr);
+    });
+    optionsProjets($('toutSur'), '');
+  }
+  $('commeHier').addEventListener('click', function () {
+    D.gens.forEach(function (g) {
+      var tr = document.querySelector('#tPlan tr[data-m="' + g.matricule + '"]'); if (!tr) return;
+      tr.querySelectorAll('select').forEach(function (s) {
+        var v = g.planH[s.dataset.demi === 'Matin' ? 0 : 1] || g.planH[0];
+        if (v && v !== 'Autre (à attribuer)') optionsProjets(s, v);
+      });
+    });
+    msg($('mPlan'), 'Planning d\'hier recopié. Vérifiez puis enregistrez.', 'info');
+  });
+  $('appliquerTous').addEventListener('click', function () {
+    var v = $('toutSur').value; if (!v) return;
+    document.querySelectorAll('#tPlan select').forEach(function (s) { optionsProjets(s, v); });
+  });
+  $('enrPlan').addEventListener('click', function () {
+    var lignes = [];
+    document.querySelectorAll('#tPlan tr').forEach(function (tr) {
+      var l = { matricule: tr.dataset.m, demi: {} };
+      tr.querySelectorAll('select').forEach(function (s) { l.demi[s.dataset.demi] = s.value; });
+      lignes.push(l);
+    });
+    $('enrPlan').disabled = true; msg($('mPlan'), 'Enregistrement…', 'info');
+    appel('dirEnregistrerPlanning', D.site, D.jour.date, lignes, function (e) { $('enrPlan').disabled = false; msg($('mPlan'), e, 'err'); },
+      function (r) { $('enrPlan').disabled = false; msg($('mPlan'), 'Planning enregistré (' + r.n + ' case(s) modifiée(s)).', 'ok'); charger(true); });
+  });
+
+  function remplirValider() {
+    var box = $('lVal'); box.innerHTML = ''; decisions = {};
+    $('nbVal').textContent = D.aValider.length ? '(' + D.aValider.length + ')' : '';
+    if (!D.aValider.length) { box.appendChild(el('p', 'Rien à vérifier pour le moment.', 'vide')); return; }
+    D.aValider.forEach(function (v) {
+      decisions[v.cle] = 'Validé';
+      var it = el('div', '', 'item');
+      var h = el('div', '', 'h'); h.appendChild(el('span', v.nom + ' · ' + v.quoi)); h.appendChild(el('span', v.quand)); it.appendChild(h);
+      if (v.detail) it.appendChild(el('div', v.detail, 'd'));
+      var c = el('div', '', 'choix');
+      [['Validé', 'Valider', 'v'], ['Refusé', 'Refuser', 'r'], ['', 'Plus tard', 'p']].forEach(function (x) {
+        var b = el('button', x[1], x[2] + (x[0] === 'Validé' ? ' on' : ''));
+        b.addEventListener('click', function () { decisions[v.cle] = x[0]; c.querySelectorAll('button').forEach(function (y) { y.classList.toggle('on', y === b); }); });
+        c.appendChild(b);
+      });
+      it.appendChild(c); box.appendChild(it);
+    });
+  }
+  $('toutValider').addEventListener('click', function () {
+    Object.keys(decisions).forEach(function (k) { decisions[k] = 'Validé'; });
+    document.querySelectorAll('#lVal .choix button').forEach(function (b) { b.classList.toggle('on', b.classList.contains('v')); });
+  });
+  $('enrVal').addEventListener('click', function () {
+    var dec = Object.keys(decisions).filter(function (k) { return decisions[k]; }).map(function (k) { return { cle: k, statut: decisions[k] }; });
+    if (!dec.length) return msg($('mVal'), 'Aucune décision à enregistrer.', 'err');
+    $('enrVal').disabled = true;
+    appel('dirValider', D.site, dec, function (e) { $('enrVal').disabled = false; msg($('mVal'), e, 'err'); },
+      function (r) { $('enrVal').disabled = false; msg($('mVal'), r.n + ' décision(s) enregistrée(s).', 'ok'); charger(true); });
+  });
+
+  function remplirPersonnes() {
+    ['aPers', 'pPers'].forEach(function (id) {
+      var s = $(id), v = s.value; s.innerHTML = '';
+      D.gens.filter(function (g) { return g.pointe; }).forEach(function (g) { s.appendChild(new Option(g.nom + ' (' + g.matricule + ')', g.matricule)); });
+      if (v) s.value = v;
+    });
+    var l = $('aLieu'); l.innerHTML = '';
+    D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
+    if (!$('aDu').value) $('aDu').value = D.jour.date;
+  }
+  $('aType').addEventListener('change', function () {
+    $('blocLieu').classList.toggle('hidden', $('aType').value !== 'Mission');
+    $('aideAu').textContent = $('aType').value === 'Longue absence' ? 'Vide = jusqu\'à nouvel ordre. Aucune alerte pendant la période.' : '';
+  });
+  $('enrAbs').addEventListener('click', function () {
+    var a = { matricule: $('aPers').value, type: $('aType').value, du: $('aDu').value, au: $('aAu').value, lieu: $('aType').value === 'Mission' ? $('aLieu').value : '', motif: $('aMotif').value };
+    appel('dirAjouterAbsence', D.site, a, function (e) { msg($('mAbs'), e, 'err'); }, function (r) {
+      if (!r.ok) return msg($('mAbs'), r.msg, 'err');
+      msg($('mAbs'), 'Enregistré.', 'ok'); $('aMotif').value = ''; $('aAu').value = ''; charger(true);
+    });
+  });
+  function remplirAbsences() {
+    var box = $('lAbs'); box.innerHTML = '';
+    if (!D.absences.length) { box.appendChild(el('p', 'Aucune absence ni mission en cours.', 'vide')); return; }
+    D.absences.forEach(function (a) {
+      var it = el('div', '', 'item');
+      var h = el('div', '', 'h'); h.appendChild(el('span', a.nom + ' · ' + a.type + (a.lieu ? ' (' + a.lieu + ')' : '')));
+      h.appendChild(el('span', a.du + (a.au && a.au !== a.du ? ' → ' + a.au : (!a.au && a.type === 'Longue absence' ? ' → nouvel ordre' : '')))); it.appendChild(h);
+      var c = el('div', '', 'barre');
+      function bouton(t, action, conf) {
+        var b = el('button', t, 'btn clair petit');
+        b.addEventListener('click', function () { if (conf && !window.confirm(conf)) return; appel('dirMajAbsence', D.site, a.id, action, function (e) { msg($('mAbs'), e, 'err'); }, function () { charger(true); }); });
+        c.appendChild(b);
+      }
+      if (a.type === 'Maladie' && a.certificat !== 'Oui') bouton('Certificat reçu', 'certificat');
+      if (a.type === 'Longue absence') bouton('De retour', 'terminer');
+      bouton('Annuler', 'annuler', 'Annuler cette ligne ?');
+      it.appendChild(c); box.appendChild(it);
+    });
+  }
+
+  $('enrPour').addEventListener('click', function () {
+    appel('dirPointerPour', D.site, $('pPers').value, $('pType').value, $('pMotif').value, function (e) { msg($('mPour'), e, 'err'); }, function (r) {
+      msg($('mPour'), r.msg, r.ok ? 'ok' : 'err'); if (r.ok) { $('pMotif').value = ''; charger(true); }
+    });
+  });
+
+  function remplirCat() { $('lCat').textContent = D.projets.filter(function (p) { return p.groupe === 'Catégories'; }).map(function (p) { return p.valeur; }).join(' · '); }
+  $('enrCat').addEventListener('click', function () {
+    appel('dirAjouterCategorie', D.site, $('cLib').value, $('cType').value, function (e) { msg($('mCat'), e, 'err'); }, function (r) {
+      msg($('mCat'), r.ok ? 'Catégorie ajoutée.' : r.msg, r.ok ? 'ok' : 'err'); if (r.ok) { $('cLib').value = ''; charger(true); }
+    });
+  });
+
+  function remplirPaie() {
+    var s = $('ppMois'); if (s.options.length) return;
+    var noms = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    var a = new Date(D.jour.date + 'T12:00:00');
+    [0, 1, 2].forEach(function (k) {
+      var d = new Date(a.getFullYear(), a.getMonth() - k, 1);
+      s.appendChild(new Option(noms[d.getMonth()] + ' ' + d.getFullYear() + (k === 0 ? ' (en cours, jusqu\'à hier)' : ''), d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)));
+    });
+    s.selectedIndex = a.getDate() <= 10 ? 1 : 0;
+  }
+  $('ppGo').addEventListener('click', function () {
+    $('ppGo').disabled = true; msg($('mPaie'), 'Calcul en cours…', 'info');
+    appel('dirPrePaie', D.site, $('ppMois').value, function (e) { $('ppGo').disabled = false; msg($('mPaie'), e, 'err'); }, function (r) {
+      $('ppGo').disabled = false;
+      if (!r.ok) return msg($('mPaie'), r.msg, 'err');
+      var box = $('mPaie'); box.className = 'msg ok';
+      box.textContent = 'Pré-paie de ' + r.mois + ' : ' + r.ecrites + ' ligne(s) calculée(s)' + (r.figees ? ', ' + r.figees + ' déjà validée(s)' : '') + ', ' + r.points + ' avec un point à vérifier. ';
+      var lien = el('a', 'Ouvrir l\'onglet Pré-paie'); lien.href = r.url; lien.target = '_blank'; lien.rel = 'noopener'; box.appendChild(lien);
+    });
+  });
+
+  function remplirBornes() {
+    var l = $('bLieu'); if (!l.options.length) D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
+    var box = $('lBornes'); box.innerHTML = '';
+    if (!D.bornes || !D.bornes.length) { box.appendChild(el('p', 'Aucun téléphone bureau activé.', 'vide')); return; }
+    D.bornes.forEach(function (b) {
+      var it = el('div', '', 'item');
+      var h = el('div', '', 'h'); h.appendChild(el('span', b.nom + ' · ' + b.lieu)); h.appendChild(el('span', b.id)); it.appendChild(h);
+      it.appendChild(el('div', 'Activé par ' + b.par + ' le ' + b.le, 'd'));
+      var c = el('div', '', 'barre'), x = el('button', 'Désactiver', 'btn clair petit');
+      x.addEventListener('click', function () {
+        if (!window.confirm('Désactiver « ' + b.nom + ' » ? Il faudra le réactiver avec un nouveau code.')) return;
+        appel('dirRetirerBorne', D.site, b.id, function (e) { msg($('mBureau'), e, 'err'); }, function () { charger(true); });
+      });
+      c.appendChild(x); it.appendChild(c); box.appendChild(it);
+    });
+  }
+  $('bGo').addEventListener('click', function () {
+    var code = $('bCode').value.replace(/\D/g, '');
+    if (code.length !== 6) return msg($('mBureau'), 'Le code a 6 chiffres.', 'err');
+    appel('dirActiverBorne', D.site, code, $('bLieu').value, $('bNom').value, function (e) { msg($('mBureau'), e, 'err'); }, function (r) {
+      if (!r.ok) return msg($('mBureau'), r.msg, 'err');
+      msg($('mBureau'), 'Téléphone activé. Il passe tout seul à l\'écran de pointage.', 'ok'); $('bCode').value = ''; charger(true);
+    });
+  });
+
+  $('btnCnx').addEventListener('click', function () {
+    var m = $('cMat').value.replace(/\D/g, ''), p = $('cPin').value.replace(/\D/g, '');
+    if (!m || p.length !== 4) return msg($('mCnx'), 'Matricule et code à 4 chiffres.', 'err');
+    $('btnCnx').disabled = true;
+    LM.api('terrainConnexion', m, p).then(function (r) {
+      $('btnCnx').disabled = false;
+      if (!r.ok) return msg($('mCnx'), r.msg, 'err');
+      LM.garder(CLE, r.appareil); $('chargement').classList.remove('hidden'); $('connexion').classList.add('hidden'); charger();
+    }, function (e) { $('btnCnx').disabled = false; msg($('mCnx'), LM.erreurTexte(e), 'err'); });
+  });
+  charger();
+})();
+</script>
+</body>
+</html>
