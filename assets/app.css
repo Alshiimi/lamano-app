@@ -171,3 +171,14 @@ body.dir { padding-bottom: 74px; }
 .bandeau-maj button { border: 0; background: #fff; color: var(--bleu); border-radius: 10px; padding: 8px 14px; font: 700 15px var(--sans); cursor: pointer; }
 
 @media (max-width: 420px) { .sous button { font-size: 14px; } }
+
+/* Relevé de caisse */
+.c-rouge { color: var(--rouge); }
+.releve { padding: 0; overflow: hidden; }
+.releve-haut { padding: 16px 18px 14px; border-bottom: 1px solid var(--trait); }
+.releve-haut .doux { display: block; }
+.releve-solde { display: block; font: 600 34px/1.15 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 2px; }
+.releve-cdf { display: block; font: 600 18px var(--serif); color: var(--gris); font-variant-numeric: tabular-nums; }
+.releve-ligne { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--trait); }
+.releve-ligne:last-child { border-bottom: 0; }
+.releve-ligne b { font-variant-numeric: tabular-nums; white-space: nowrap; }

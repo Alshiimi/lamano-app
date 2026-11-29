@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=6">
-<link rel="stylesheet" href="assets/app.css?v=6">
+<link rel="stylesheet" href="assets/icones.css?v=7">
+<link rel="stylesheet" href="assets/app.css?v=7">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -171,7 +171,7 @@
         <select id="caMois" style="flex:1;min-width:150px"></select>
         <a class="btn petit" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</a>
       </div>
-      <div class="chiffres" id="caChiffres" style="margin-bottom:14px"></div>
+      <div class="carte releve" id="caReleve"></div>
       <div class="carte" style="padding:6px 14px"><div id="caListe"><p class="vide">Chargement…</p></div></div>
       <div class="msg" id="mCaisse"></div>
     </div>
@@ -219,7 +219,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=6"></script>
+<script src="assets/app.js?v=7"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -276,7 +276,14 @@
 
   /* ARGENT : caisse et banque (lecture) */
   var caReg = 'Caisse', caCharge = '';
-  function argent$(n) { return n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  // 15476.4 -> "15 476,40" ; 4979 -> "4 979" (espace fine insécable entre les milliers)
+  function argent$(n) {
+    n = Number(n) || 0;
+    var neg = n < 0, a = Math.abs(n), ent = Math.floor(a + 1e-9), dec = Math.round((a - ent) * 100);
+    if (dec === 100) { ent++; dec = 0; }
+    var t = String(ent).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+    return (neg ? '−' : '') + t + (dec ? ',' + ('0' + dec).slice(-2) : '');
+  }
   function moisCourant() { var d = new Date(D.jour.date + 'T12:00:00'); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
   function chargerCaisse(mois) {
     mois = mois || $('caMois').value || moisCourant();
@@ -288,11 +295,16 @@
       liste.sort().reverse(); sel.innerHTML = '';
       liste.forEach(function (m) { sel.appendChild(new Option(NOMS_MOIS[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4), m)); });
       sel.value = mois;
-      var c = $('caChiffres'); c.innerHTML = '';
-      var cases = [['Entrées', '+' + argent$(r.totaux.entree) + ' $'], ['Sorties', '−' + argent$(r.totaux.sortie) + ' $'],
-        ['Solde fin de mois', r.soldeFin === null ? '–' : argent$(r.soldeFin) + ' $'], ['Solde aujourd\'hui', r.soldeActuel === null ? '–' : argent$(r.soldeActuel) + ' $']];
-      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf || r.soldeActuelCdf)) cases.push(['Solde CDF aujourd\'hui', argent$(r.soldeActuelCdf || 0) + ' FC']);
-      cases.forEach(function (x) { var d = el('div'); d.appendChild(el('b', x[1])); d.appendChild(el('span', x[0])); c.appendChild(d); });
+      var c = $('caReleve'); c.innerHTML = '';
+      var haut = el('div', '', 'releve-haut');
+      haut.appendChild(el('span', 'Solde ' + r.registre.toLowerCase() + ' aujourd\'hui', 'doux'));
+      haut.appendChild(el('b', r.soldeActuel === null ? '–' : argent$(r.soldeActuel) + ' $', 'releve-solde'));
+      if (r.cdf && r.soldeActuelCdf) haut.appendChild(el('span', argent$(r.soldeActuelCdf) + ' FC', 'releve-cdf'));
+      c.appendChild(haut);
+      var lignesR = [['Entrées de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '+' + argent$(r.totaux.entree) + ' $', 'c-ok'], ['Sorties de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '−' + argent$(r.totaux.sortie) + ' $', 'c-rouge']];
+      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf)) lignesR.push(['Mouvements CDF du mois', '+' + argent$(r.totaux.entreeCdf) + ' / −' + argent$(r.totaux.sortieCdf) + ' FC', '']);
+      if (mois !== moisCourant() && r.soldeFin !== null) lignesR.push(['Solde à la fin du mois', argent$(r.soldeFin) + ' $', '']);
+      lignesR.forEach(function (x) { var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', x[0])); l.appendChild(el('b', x[1], x[2])); c.appendChild(l); });
       var box = $('caListe'); box.innerHTML = '';
       if (!r.lignes.length) { box.appendChild(el('p', 'Aucune opération en ' + r.nomMois + '.', 'vide')); return; }
       var jourPrec = '';
@@ -311,9 +323,9 @@
         if (l.masque) dr.appendChild(el('span', '•••', 'doux'));
         else {
           if (l.entree) dr.appendChild(el('div', '+' + argent$(l.entree) + ' $', 'c-ok'));
-          if (l.sortie) { var so = el('div', '−' + argent$(l.sortie) + ' $'); so.style.color = 'var(--rouge)'; dr.appendChild(so); }
+          if (l.sortie) dr.appendChild(el('div', '−' + argent$(l.sortie) + ' $', 'c-rouge'));
           if (l.entreeCdf) dr.appendChild(el('div', '+' + argent$(l.entreeCdf) + ' FC', 'c-ok'));
-          if (l.sortieCdf) { var sc = el('div', '−' + argent$(l.sortieCdf) + ' FC'); sc.style.color = 'var(--rouge)'; dr.appendChild(sc); }
+          if (l.sortieCdf) dr.appendChild(el('div', '−' + argent$(l.sortieCdf) + ' FC', 'c-rouge'));
           if (l.stock) dr.appendChild(el('div', 'Stock ' + argent$(l.stock) + ' $', 'doux'));
         }
         it.appendChild(dr); box.appendChild(it);
