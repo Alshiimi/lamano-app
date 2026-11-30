@@ -1,0 +1,10 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Timmerman;Boris;;;
+FN:Boris Timmerman
+ORG:LaMano
+TITLE:Directeur des Opérations
+TEL;TYPE=WORK,VOICE:+243834890900
+EMAIL;TYPE=WORK:boris.timmerman@lamano.africa
+URL:https://www.lamano.africa
+END:VCARD
