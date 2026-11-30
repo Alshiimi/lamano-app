@@ -70,8 +70,8 @@
         <div class="msg" id="mJour"></div>
       </div>
       <details class="carte" id="blocPresents">
-        <summary style="cursor:pointer;font-weight:700">Marquer présents (sans heure)</summary>
-        <p class="doux">Pour les jours où l'app n'est pas utilisée (chantier, pas encore installée). Compte comme une journée de présence, sans retard ni heure de sortie.</p>
+        <summary style="cursor:pointer;font-weight:700">Marquer présents (sans heure)<span id="mpResume" class="doux" style="font-weight:400"></span></summary>
+        <p class="doux">Pour les jours où l'app n'est pas utilisée (chantier, app pas encore installée). Cochez les personnes, choisissez le jour et le lieu (ex. N'Sele). Compte comme une journée de présence, sans heure, sans retard. Possible jusqu'à 31 jours en arrière.</p>
         <div class="grille">
           <div><label for="mpDate">Jour</label><input type="date" id="mpDate"></div>
           <div><label for="mpLieu">Lieu</label><select id="mpLieu"></select></div>
@@ -1082,6 +1082,18 @@
       // Sur téléphone, la colonne Situation est masquée : la situation passe sous le nom.
       if (tdS.firstChild) { var sm = tdS.firstChild.cloneNode(true); var w = el('div', '', 'seul-mobile'); w.appendChild(sm); tdN.appendChild(w); }
       var tdB = el('td');
+      if (!g.arrivee && !g.absence && g.role !== 'DIRECTION') {
+        // Raccourci vers « Marquer présents (sans heure) » avec la personne déjà cochée.
+        var bp = el('button', 'Présent', 'btn clair petit');
+        bp.addEventListener('click', function () {
+          var blk = $('blocPresents'); blk.open = true;
+          $('mpDate').value = D.jour.date;
+          Array.prototype.forEach.call($('mpListe').querySelectorAll('input'), function (c) { if (c.value === g.matricule) c.checked = true; });
+          blk.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          msg($('mPresents'), g.nom + ' coché. Choisissez le lieu puis « Marquer présents ».', 'info');
+        });
+        tdB.appendChild(bp);
+      }
       if (g.retard) {
         var b = el('button', 'Justifier', 'btn clair petit');
         b.addEventListener('click', function () {
@@ -1094,6 +1106,7 @@
       tr.appendChild(tdB);
       t.appendChild(tr);
     });
+    $('mpResume').textContent = nd ? ' · ' + nd + ' sans pointage aujourd\'hui' : '';
     var c = $('chiffres'); c.innerHTML = '';
     [['Présents', pres], ['Retards', ret], ['Absences déclarées', abs], ['Pas encore arrivés', nd]].forEach(function (x) {
       var d = el('div'); d.appendChild(el('b', String(x[1]))); d.appendChild(el('span', x[0])); c.appendChild(d);
