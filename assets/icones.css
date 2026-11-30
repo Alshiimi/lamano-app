@@ -1,4 +1,5 @@
-@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("icones.woff2?v=8") format("woff2")}.ti{font-family:"tabler-icons"!important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("icones.woff2?v=9") format("woff2")}.ti{font-family:"tabler-icons"!important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.ti-address-book:before{content:"\f021"}
 .ti-brand-whatsapp:before{content:"\ec74"}
 .ti-calendar-off:before{content:"\ee1f"}
 .ti-calendar-stats:before{content:"\ee20"}

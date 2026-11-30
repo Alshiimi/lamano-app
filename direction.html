@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=14">
-<link rel="stylesheet" href="assets/app.css?v=14">
+<link rel="stylesheet" href="assets/icones.css?v=15">
+<link rel="stylesheet" href="assets/app.css?v=15">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -75,6 +75,7 @@
         <div class="grille">
           <div><label for="pPers">Personne</label><select id="pPers"></select></div>
           <div><label for="pType">Type</label><select id="pType"><option>Arrivée</option><option>Sortie</option></select></div>
+          <div><label for="pLieu">Lieu</label><select id="pLieu"></select></div>
         </div>
         <label for="pMotif">Motif (obligatoire)</label><input id="pMotif" placeholder="Téléphone sans batterie">
         <button class="btn" id="enrPour" style="max-width:360px">Enregistrer le pointage</button>
@@ -122,7 +123,7 @@
         <button class="btn" id="enrAbs" style="max-width:360px">Enregistrer</button>
         <div class="msg" id="mAbs"></div>
       </div>
-      <div class="carte"><h2>En cours et à venir</h2><div id="lAbs"></div></div>
+      <div class="carte"><h2>En cours, à venir et récentes</h2><p class="doux">Les absences passées restent ici 30 jours, et une maladie tant que le certificat n'est pas reçu.</p><div id="lAbs"></div></div>
     </div>
   </section>
 
@@ -313,18 +314,19 @@
       <div class="carte" style="max-width:640px">
         <h2 id="compteNom"></h2>
         <p class="doux" id="compteSites"></p>
+        <a class="btn clair hidden" id="maCarte" target="_blank" rel="noopener" style="max-width:360px;margin-bottom:10px"><i class="ti ti-id-badge-2" aria-hidden="true"></i>Ma carte de contact</a>
         <button class="btn clair" id="deconnexion" style="max-width:360px"><i class="ti ti-logout" aria-hidden="true"></i>Retirer mon nom de ce téléphone</button>
       </div>
       <div class="carte" style="max-width:640px">
         <h2>Version de l'app</h2>
-        <p class="doux">Version installée : <b id="versionApp"></b></p>
+        <p class="doux">Version installée : <b id="versionApp"></b><br>Script : <span id="versionScript"></span></p>
         <button class="btn clair" id="verifMaj" style="max-width:360px"><i class="ti ti-refresh" aria-hidden="true"></i>Vérifier les mises à jour</button>
         <div class="msg" id="mMaj"></div>
       </div>
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=14"></script>
+<script src="assets/app.js?v=15"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -379,6 +381,8 @@
       $('qui').textContent = d.user.nom;
       $('compteNom').textContent = d.user.nom;
       $('compteSites').textContent = 'Accès : ' + d.user.sites.join(', ') + '. Site affiché : ' + d.site + '.';
+      $('versionScript').textContent = d.versionScript || 'ancienne version (à redéployer)';
+      if (d.user.carte) { $('maCarte').href = 'contact/#' + d.user.carte; $('maCarte').classList.remove('hidden'); }
       remplirJour(); remplirAccueil(); chargerAccueilArgent(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
       if (!apres) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
     });
@@ -643,6 +647,7 @@
     bouton('Voir le code', 'eye', '', 'voirCode');
     bouton('Nouveau code', 'key', '', 'nouveauCode', 'Confirmer : nouveau code ?');
     if (p.telephoneApp) bouton('Oublier le téléphone', 'device-mobile', '', 'oublierTelephone', 'Confirmer ?');
+    if (p.role === 'DIRECTION' && p.carte) { var pc = el('a', '', 'btn petit clair'); pc.href = 'contact/#' + p.carte; pc.target = '_blank'; pc.rel = 'noopener'; pc.appendChild(LM.icone('address-book')); pc.appendChild(document.createTextNode('Page contact')); b.appendChild(pc); }
     if (p.carte) { var bd = el('a', '', 'btn petit clair'); bd.href = lienBadge(p); bd.target = '_blank'; bd.rel = 'noopener'; bd.appendChild(LM.icone('id-badge-2')); bd.appendChild(document.createTextNode('Imprimer le badge')); b.appendChild(bd); }
     bouton(p.carte ? 'Carte perdue : nouvelle carte' : 'Créer une carte', 'id-badge-2', '', 'nouvelleCarte', p.carte ? 'Confirmer : l\'ancienne carte ne marchera plus' : null);
     if (D.user && p.matricule !== D.user.matricule) bouton(p.actif ? 'Désactiver' : 'Réactiver', p.actif ? 'user-off' : 'user-check', '', p.actif ? 'desactiver' : 'activer', p.actif ? 'Confirmer : désactiver ?' : null);
@@ -1048,7 +1053,8 @@
     var pres = 0, ret = 0, abs = 0, nd = 0;
     D.gens.filter(function (g) { return g.pointe; }).forEach(function (g) {
       var tr = el('tr');
-      tr.appendChild(el('td', g.nom));
+      var tdN = el('td', g.nom);
+      tr.appendChild(tdN);
       var tdA = el('td', g.arrivee || '–'); if (g.retard) { tdA.appendChild(document.createTextNode(' ')); tdA.appendChild(tag('+' + g.retard + ' min', 't-or')); ret++; }
       tr.appendChild(tdA);
       tr.appendChild(el('td', g.sortie || '–'));
@@ -1057,6 +1063,8 @@
       else if (g.absence) { tdS.appendChild(tag(g.absence, 't-gr')); abs++; }
       else { tdS.appendChild(tag('Pas encore arrivé', 't-err')); nd++; }
       tr.appendChild(tdS);
+      // Sur téléphone, la colonne Situation est masquée : la situation passe sous le nom.
+      if (tdS.firstChild) { var sm = tdS.firstChild.cloneNode(true); var w = el('div', '', 'seul-mobile'); w.appendChild(sm); tdN.appendChild(w); }
       var tdB = el('td');
       if (g.retard) {
         var b = el('button', 'Justifier', 'btn clair petit');
@@ -1156,8 +1164,11 @@
       D.gens.filter(function (g) { return g.pointe; }).forEach(function (g) { s.appendChild(new Option(g.nom + ' (' + g.matricule + ')', g.matricule)); });
       if (v) s.value = v;
     });
-    var l = $('aLieu'); l.innerHTML = '';
-    D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
+    ['aLieu', 'pLieu'].forEach(function (id) {
+      var l = $(id), v = l.value; l.innerHTML = '';
+      D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
+      if (v) l.value = v;
+    });
     if (!$('aDu').value) $('aDu').value = D.jour.date;
   }
   $('aType').addEventListener('change', function () {
@@ -1176,7 +1187,9 @@
     if (!D.absences.length) { box.appendChild(el('p', 'Aucune absence ni mission en cours.', 'vide')); return; }
     D.absences.forEach(function (a) {
       var it = el('div', '', 'item');
-      var h = el('div', '', 'h'); h.appendChild(el('span', a.nom + ' · ' + a.type + (a.lieu ? ' (' + a.lieu + ')' : '')));
+      var h = el('div', '', 'h'); var hn = el('span', a.nom + ' · ' + a.type + (a.lieu ? ' (' + a.lieu + ')' : ''));
+      if (a.passee) { hn.appendChild(document.createTextNode(' ')); hn.appendChild(tag('Passée', 't-gr')); }
+      h.appendChild(hn);
       h.appendChild(el('span', a.du + (a.au && a.au !== a.du ? ' → ' + a.au : (!a.au && a.type === 'Longue absence' ? ' → nouvel ordre' : '')))); it.appendChild(h);
       var c = el('div', '', 'barre');
       function bouton(t, action, conf) {
@@ -1192,7 +1205,7 @@
   }
 
   $('enrPour').addEventListener('click', function () {
-    appel('dirPointerPour', D.site, $('pPers').value, $('pType').value, $('pMotif').value, function (e) { msg($('mPour'), e, 'err'); }, function (r) {
+    appel('dirPointerPour', D.site, $('pPers').value, $('pType').value, $('pMotif').value, $('pLieu').value, function (e) { msg($('mPour'), e, 'err'); }, function (r) {
       msg($('mPour'), r.msg, r.ok ? 'ok' : 'err'); if (r.ok) { $('pMotif').value = ''; charger(true); }
     });
   });

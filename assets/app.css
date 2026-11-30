@@ -128,10 +128,12 @@ table.histo th, table.histo td { white-space: nowrap; font-size: 13px; padding: 
 table.histo .nom { position: sticky; left: 0; background: var(--papier); z-index: 1; }
 .c-ok { color: #0b6b50; } .c-or { background: var(--orange-pale); } .c-gr { background: #efece7; color: var(--gris); } .c-err { background: var(--rouge-pale); color: var(--rouge); }
 .vide { color: var(--gris); }
+.seul-mobile { display: none; }
 
 @media (max-width: 640px) {
   .grille { grid-template-columns: 1fr; }
   .cache-mobile { display: none; }
+  .seul-mobile { display: block; margin-top: 4px; }
   .horloge { font-size: 56px; }
 }
 @media (prefers-reduced-motion: no-preference) {

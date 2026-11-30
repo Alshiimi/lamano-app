@@ -60,8 +60,8 @@
 (function () {
   // Direction. Clé = matricule (partie du code avant le tiret). Numéros et e-mails : à tenir à jour ici.
   var GENS = {
-    LM001: { prenom: 'Sakinah', nom: 'Musafiri', fonction: 'Directrice Générale', tel: '+243834890900', mail: 'contact@lamano.africa' },
-    LM002: { prenom: 'Alan', nom: 'Shina', fonction: 'Directeur Général Adjoint', tel: '+243834890900', mail: 'alan.shina@lamano.africa' },
+    LM001: { prenom: 'Sakinah', nom: 'Musafiri', fonction: 'Directrice Générale', tel: '+243994773033', mail: 'sakinah.musafiri@lamano.africa' },
+    LM002: { prenom: 'Alan', nom: 'Shina', fonction: 'Directeur Général Adjoint', tel: '+32480623451', mail: 'alan.shina@lamano.africa' },
     LM003: { prenom: 'Boris', nom: 'Timmerman', fonction: 'Directeur des Opérations', tel: '+243834890900', mail: 'boris.timmerman@lamano.africa' }
   };
   var ANCIENS = { DG: 'LM001', DGA: 'LM002', COO: 'LM003' }; // codes des cartes prototypes
@@ -86,7 +86,7 @@
     var cle = code.split('-')[0]; cle = ANCIENS[cle] || cle;
     var p = GENS[cle], box = document.getElementById('personne');
     if (!p) { box.innerHTML = code ? '<p class="inconnu">Carte non reconnue. Voici comment joindre LaMano.</p>' : ''; return; }
-    var tel = p.tel.replace(/^\+243(\d{3})(\d{3})(\d{3})$/, '+243 $1 $2 $3');
+    var tel = p.tel.replace(/^\+243(\d{3})(\d{3})(\d{3})$/, '+243 $1 $2 $3').replace(/^\+32(\d{3})(\d{2})(\d{2})(\d{2})$/, '+32 $1 $2 $3 $4');
     document.title = p.prenom + ' ' + p.nom + ' · LaMano';
     box.innerHTML = '<div class="card"><div class="initiales" aria-hidden="true">' + esc(p.prenom[0] + p.nom[0]) + '</div>' +
       '<h1>' + esc(p.prenom) + ' ' + esc(p.nom.toUpperCase()) + '</h1><p class="role">' + esc(p.fonction) + '</p><p class="org">LaMano Kinshasa</p>' +
