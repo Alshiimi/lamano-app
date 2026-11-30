@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=15">
-<link rel="stylesheet" href="assets/app.css?v=15">
+<link rel="stylesheet" href="assets/icones.css?v=16">
+<link rel="stylesheet" href="assets/app.css?v=16">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -326,7 +326,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=15"></script>
+<script src="assets/app.js?v=16"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1199,8 +1199,20 @@
       }
       if (a.type === 'Maladie' && a.certificat !== 'Oui') bouton('Certificat reçu', 'certificat');
       if (a.type === 'Longue absence') bouton('De retour', 'terminer');
+      // Changer la fin : prolonger (encore malade demain) ou raccourcir, sans créer de nouvelle ligne.
+      var bf = el('button', 'Changer la fin', 'btn clair petit'); c.appendChild(bf);
       bouton('Annuler', 'annuler', 'Annuler cette ligne ?');
-      it.appendChild(c); box.appendChild(it);
+      it.appendChild(c);
+      var zf = el('div', '', 'barre hidden');
+      var df = document.createElement('input'); df.type = 'date'; df.min = a.du; df.value = a.au && a.au !== '9999-12-31' ? a.au : D.jour.date; df.setAttribute('aria-label', 'Nouvelle date de fin');
+      var ok = el('button', 'Enregistrer la fin', 'btn petit');
+      zf.appendChild(df); zf.appendChild(ok); it.appendChild(zf);
+      bf.addEventListener('click', function () { zf.classList.toggle('hidden'); });
+      ok.addEventListener('click', function () {
+        ok.disabled = true;
+        appel('dirMajAbsence', D.site, a.id, 'fin', df.value, function (e) { ok.disabled = false; msg($('mAbs'), e, 'err'); }, function () { msg($('mAbs'), 'Fin changée : ' + a.nom + ' jusqu\'au ' + df.value + '.', 'ok'); charger(true); });
+      });
+      box.appendChild(it);
     });
   }
 
