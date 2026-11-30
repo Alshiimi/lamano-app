@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=16">
-<link rel="stylesheet" href="assets/app.css?v=16">
+<link rel="stylesheet" href="assets/icones.css?v=17">
+<link rel="stylesheet" href="assets/app.css?v=17">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -69,6 +69,22 @@
         <table><thead><tr><th>Nom</th><th>Arrivée</th><th>Sortie</th><th class="cache-mobile">Situation</th><th></th></tr></thead><tbody id="tJour"></tbody></table>
         <div class="msg" id="mJour"></div>
       </div>
+      <details class="carte" id="blocPresents">
+        <summary style="cursor:pointer;font-weight:700">Marquer présents (sans heure)</summary>
+        <p class="doux">Pour les jours où l'app n'est pas utilisée (chantier, pas encore installée). Compte comme une journée de présence, sans retard ni heure de sortie.</p>
+        <div class="grille">
+          <div><label for="mpDate">Jour</label><input type="date" id="mpDate"></div>
+          <div><label for="mpLieu">Lieu</label><select id="mpLieu"></select></div>
+        </div>
+        <div class="barre" style="margin-top:8px">
+          <button class="btn clair petit" id="mpTous">Tout cocher</button>
+          <button class="btn clair petit" id="mpAucun">Tout décocher</button>
+        </div>
+        <div id="mpListe" class="liste-coches"></div>
+        <label for="mpMotif">Motif (facultatif)</label><input id="mpMotif" placeholder="App pas encore installée">
+        <button class="btn" id="enrPresents" style="max-width:360px">Marquer présents</button>
+        <div class="msg" id="mPresents"></div>
+      </details>
       <details class="carte">
         <summary style="cursor:pointer;font-weight:700">Pointer pour un employé (téléphone en panne)</summary>
         <p class="doux">Seulement si son téléphone est en panne et que le téléphone bureau n'est pas disponible. Le pointage part en vérification.</p>
@@ -326,7 +342,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=16"></script>
+<script src="assets/app.js?v=17"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1015,7 +1031,7 @@
         var r = el('tr'); r.appendChild(el('td', l.nom, 'nom'));
         l.cases.forEach(function (c, i) {
           var td;
-          if (c.arrivee) { td = el('td', c.arrivee + ' · ' + (c.sortie || '–'), c.retard ? 'c-or' : 'c-ok'); if (c.retard) td.title = 'Retard ' + c.retard + ' min'; }
+          if (c.arrivee) { td = el('td', c.journee ? 'Présent' : c.arrivee + ' · ' + (c.sortie || '–'), c.retard ? 'c-or' : 'c-ok'); if (c.retard) td.title = 'Retard ' + c.retard + ' min'; }
           else if (c.absence) td = el('td', c.absence, 'c-gr');
           else if (h.jours[i] <= auj) td = el('td', 'Non pointé', 'c-err');
           else td = el('td', '');
@@ -1023,7 +1039,7 @@
           (function (c, jour, nom) {
             td.addEventListener('click', function () {
               var dt = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-              msg($('mHisto'), nom + ' · ' + dt + ' : ' + (c.arrivee ? 'arrivée ' + c.arrivee + (c.retard ? ' (retard ' + c.retard + ' min)' : '') + ', sortie ' + (c.sortie || 'non pointée') : (c.absence || 'pas de pointage')) + '. Travail : ' + (c.travail || 'non renseigné') + '.', 'info');
+              msg($('mHisto'), nom + ' · ' + dt + ' : ' + (c.journee ? 'présent (marqué sans heure par la direction)' : c.arrivee ? 'arrivée ' + c.arrivee + (c.retard ? ' (retard ' + c.retard + ' min)' : '') + ', sortie ' + (c.sortie || 'non pointée') : (c.absence || 'pas de pointage')) + '. Travail : ' + (c.travail || 'non renseigné') + '.', 'info');
             });
           })(c, h.jours[i], l.nom);
           r.appendChild(td);
@@ -1164,13 +1180,35 @@
       D.gens.filter(function (g) { return g.pointe; }).forEach(function (g) { s.appendChild(new Option(g.nom + ' (' + g.matricule + ')', g.matricule)); });
       if (v) s.value = v;
     });
-    ['aLieu', 'pLieu'].forEach(function (id) {
+    ['aLieu', 'pLieu', 'mpLieu'].forEach(function (id) {
       var l = $(id), v = l.value; l.innerHTML = '';
       D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
       if (v) l.value = v;
     });
     if (!$('aDu').value) $('aDu').value = D.jour.date;
+    if (!$('mpDate').value) $('mpDate').value = D.jour.date;
+    $('mpDate').max = D.jour.date;
+    // Liste à cocher : on garde les coches entre deux rechargements.
+    var coches = {}; Array.prototype.forEach.call($('mpListe').querySelectorAll('input:checked'), function (c) { coches[c.value] = 1; });
+    var box = $('mpListe'); box.innerHTML = '';
+    D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION'; }).forEach(function (g) {
+      var lab = document.createElement('label'); lab.className = 'coche';
+      var c = document.createElement('input'); c.type = 'checkbox'; c.value = g.matricule; c.checked = !!coches[g.matricule];
+      lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + g.nom + (g.arrivee ? ' (aujourd\'hui : présent)' : g.absence ? ' (aujourd\'hui : ' + g.absence + ')' : '')));
+      box.appendChild(lab);
+    });
   }
+  $('mpTous').addEventListener('click', function () { Array.prototype.forEach.call($('mpListe').querySelectorAll('input'), function (c) { c.checked = true; }); });
+  $('mpAucun').addEventListener('click', function () { Array.prototype.forEach.call($('mpListe').querySelectorAll('input'), function (c) { c.checked = false; }); });
+  $('enrPresents').addEventListener('click', function () {
+    var ms = Array.prototype.map.call($('mpListe').querySelectorAll('input:checked'), function (c) { return c.value; });
+    if (!ms.length) { msg($('mPresents'), 'Cochez au moins une personne.', 'err'); return; }
+    var b = $('enrPresents'); b.disabled = true;
+    appel('dirMarquerPresents', D.site, $('mpDate').value, ms, $('mpLieu').value, $('mpMotif').value, function (e) { b.disabled = false; msg($('mPresents'), e, 'err'); }, function (r) {
+      b.disabled = false; msg($('mPresents'), r.msg, r.ok ? (r.ignores.length ? 'info' : 'ok') : 'err');
+      if (r.ok) { Array.prototype.forEach.call($('mpListe').querySelectorAll('input'), function (c) { c.checked = false; }); charger(true); }
+    });
+  });
   $('aType').addEventListener('change', function () {
     $('blocLieu').classList.toggle('hidden', $('aType').value !== 'Mission');
     $('aideAu').textContent = $('aType').value === 'Longue absence' ? 'Vide = jusqu\'à nouvel ordre. Aucune alerte pendant la période.' : '';
