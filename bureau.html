@@ -10,8 +10,8 @@
 <link rel="manifest" href="manifest-bureau.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=22">
-<link rel="stylesheet" href="assets/app.css?v=22">
+<link rel="stylesheet" href="assets/icones.css?v=23">
+<link rel="stylesheet" href="assets/app.css?v=23">
 <style>
   .code6 { font: 600 52px/1 var(--serif); letter-spacing: 8px; text-align: center; color: var(--bois-fonce); margin: 14px 0; font-variant-numeric: tabular-nums; }
   .pos { text-align: center; color: var(--gris); font-size: 14px; margin-top: 10px; }
@@ -85,7 +85,7 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=22"></script>
+<script src="assets/app.js?v=23"></script>
 <script>
 (function () {
   var $ = LM.$, CLE = 'lamano_borne';
@@ -199,39 +199,27 @@
   }
 
   /* Confirmation */
+  var choixTravail = null;
   function confirmer(r) {
+    choixTravail = null;
     $('cfNom').textContent = r.nom;
     $('cfType').textContent = r.type; $('cfHeure').textContent = r.heure;
     LM.msg($('msgConfirm'), '');
     var box = $('cfTravail'); box.innerHTML = '';
     if (r.type === 'Sortie') {
       if (r.sansArrivee) box.appendChild(LM.el('p', 'Pas d\'arrivée pointée aujourd\'hui : le responsable vérifiera.', 'doux'));
-      r.plan.forEach(function (x) {
-        box.appendChild(LM.el('label', 'Travail ' + x.demi.toLowerCase()));
-        var s = document.createElement('select'); s.dataset.demi = x.demi;
-        s.appendChild(new Option('Choisir…', ''));
-        var g = {};
-        r.projets.forEach(function (p) {
-          if (!g[p.groupe]) { g[p.groupe] = document.createElement('optgroup'); g[p.groupe].label = p.groupe; s.appendChild(g[p.groupe]); }
-          g[p.groupe].appendChild(new Option(p.valeur, p.valeur));
-        });
-        s.appendChild(new Option('Autre / je ne sais pas', 'Autre (à attribuer)'));
-        if (x.prevu && !Array.prototype.some.call(s.options, function (o) { return o.value === x.prevu; })) s.appendChild(new Option(x.prevu, x.prevu));
-        s.value = x.prevu || '';
-        box.appendChild(s);
-      });
+      choixTravail = LM.travail(box, { plan: r.plan, projets: r.projets, fin: r.fin, hs: r.hs, heure: r.heure, libelle: function (d) { return 'Travail ' + d.toLowerCase(); } });
     }
     ecran('confirm'); delai(accueil, 45000);
   }
   $('cfOk').addEventListener('click', function () {
     if (!ident) return accueil();
-    var confirm = {}, manque = false;
-    document.querySelectorAll('#cfTravail select').forEach(function (s) { if (s.value) confirm[s.dataset.demi] = s.value; else manque = true; });
-    if (ident.type === 'Sortie' && manque) return LM.msg($('msgConfirm'), 'Choisissez le travail du jour.', 'err');
+    var tr = choixTravail ? choixTravail.valeur() : { confirm: {}, hsProjet: '' };
+    if (ident.type === 'Sortie' && !tr) return LM.msg($('msgConfirm'), 'Choisissez le travail du jour.', 'err');
     $('attenteTxt').textContent = 'Enregistrement…'; ecran('attente');
     var tk = ident.ticket;
     avecPosition(function (p) {
-      LM.api('bureauPointer', jeton, tk, { lat: p.lat, lng: p.lng, acc: p.acc, confirm: confirm }).then(function (r) {
+      LM.api('bureauPointer', jeton, tk, { lat: p.lat, lng: p.lng, acc: p.acc, confirm: tr.confirm, hsProjet: tr.hsProjet }).then(function (r) {
         if (r.reactiver) { LM.garder(CLE, ''); return demarrer(); }
         if (!r.ok) return resultat(false, r.msg, '');
         resultat(true, r.type + ' enregistrée', (r.prenom ? r.prenom + ', ' : '') + r.heure + (r.retard ? ' · retard ' + r.retard + ' min' : '') + (r.statut === 'À vérifier' ? ' · à vérifier' : ''));

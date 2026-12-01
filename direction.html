@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=22">
-<link rel="stylesheet" href="assets/app.css?v=22">
+<link rel="stylesheet" href="assets/icones.css?v=23">
+<link rel="stylesheet" href="assets/app.css?v=23">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -54,7 +54,7 @@
   <!-- ÉQUIPE -->
   <section id="e-equipe" class="hidden">
     <div class="sous" data-espace="equipe">
-      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="absences">Absences</button>
+      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="journee">Journée</button><button data-s="absences">Absences</button>
     </div>
     <div data-vue="presences">
       <div class="carte hidden" id="blocVal">
@@ -123,6 +123,24 @@
         <button class="btn" id="enrPlan" style="max-width:360px">Enregistrer le planning</button>
         <div class="msg" id="mPlan"></div>
       </div>
+      <div class="carte">
+        <h2>Heures sup. demandées aujourd'hui</h2>
+        <div class="grille">
+          <div><label for="hsPers">Personne</label><select id="hsPers"></select></div>
+          <div><label for="hsProjet">Projet</label><select id="hsProjet"></select></div>
+          <div><label for="hsHeures">Heures</label><input id="hsHeures" inputmode="decimal" autocomplete="off" placeholder="2"></div>
+          <div><label class="coche-l"><input type="checkbox" id="hsFact"> À facturer au client</label></div>
+        </div>
+        <button class="btn petit" id="hsAjout" type="button" style="margin-top:12px"><i class="ti ti-plus" aria-hidden="true"></i>Ajouter</button>
+        <div class="msg" id="mHs"></div>
+        <div id="hsListe"></div>
+      </div>
+    </div>
+    <div data-vue="journee" class="hidden">
+      <div class="barre"><select id="jrDate" aria-label="Jour"></select><button class="btn petit clair" id="jrTout" type="button"><i class="ti ti-checklist" aria-hidden="true"></i>Tout valider tel quel</button></div>
+      <div class="msg" id="mJr"></div>
+      <div id="jrListe"></div>
+      <p class="doux pp-regles">Ce que chacun a déclaré à la sortie. Plusieurs projets dans une demi-journée : temps partagé à parts égales, corrige les heures si besoin. Heures sup. : rien n'est payé ni compté sur un projet tant que la journée n'est pas validée. Le coût de main-d'œuvre par projet est recalculé chaque soir dans le Journal des commandes.</p>
     </div>
     <div data-vue="absences" class="hidden">
       <div class="carte">
@@ -341,12 +359,12 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=22"></script>
+<script src="assets/app.js?v=23"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {}, DERNIER = {};
-  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'journee', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
@@ -409,6 +427,7 @@
     if (sous === 'clients' && D) chargerClients();
     if (sous === 'besoins' && D && !CH.R) chargerChiffrage();
     if (sous === 'personnel' && D) chargerPersonnel();
+    if (sous === 'journee' && D) chargerJournee();
     if (sous === 'paie' && D) chargerPaie();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
@@ -622,6 +641,7 @@
       carte.appendChild(pay);
     }
     var det = el('div', '', 'cmd-detail' + (CM.ouvert === c.nom ? '' : ' hidden'));
+    if (c.moH) det.appendChild(el('p', 'Main-d\'œuvre pointée : ' + String(c.moH).replace('.', ',') + ' h · ' + argent$(c.moUsd) + ' $' + (c.moFact ? ' (dont ' + argent$(c.moFact) + ' $ d\'heures sup. à facturer)' : '') + '.', 'doux cmd-mo'));
     var gr = el('div', '', 'grille');
     function champ(lib, node) { var d = el('div'); var l = el('label', lib); d.appendChild(l); d.appendChild(node); gr.appendChild(d); return node; }
     var sSel = document.createElement('select');
@@ -1254,6 +1274,7 @@
       var tr = el('tr'); tr.dataset.m = g.matricule;
       var td = el('td', g.nom);
       if (g.absence) { td.appendChild(el('br')); td.appendChild(tag(g.absence, 't-gr')); }
+      if (g.hsJ) { td.appendChild(el('br')); td.appendChild(tag('HS ' + String(g.hsJ.heures).replace('.', ',') + ' h', 't-or')); }
       tr.appendChild(td);
       demi.forEach(function (d, i) {
         var c = el('td'), s = el('select'); s.dataset.demi = d;
@@ -1264,7 +1285,34 @@
       t.appendChild(tr);
     });
     optionsProjets($('toutSur'), '');
+    remplirHs();
   }
+  function remplirHs() {
+    var s = $('hsPers'), v = s.value; s.innerHTML = '';
+    D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; }).forEach(function (g) { s.appendChild(new Option(g.nom, g.matricule)); });
+    if (v) s.value = v;
+    if (!$('hsProjet').options.length) optionsProjets($('hsProjet'), '');
+    var box = $('hsListe'); box.innerHTML = '';
+    D.gens.filter(function (g) { return g.hsJ; }).forEach(function (g) {
+      var it = el('div', '', 'item'), h = el('div', '', 'h');
+      h.appendChild(el('span', g.nom + ' · ' + String(g.hsJ.heures).replace('.', ',') + ' h'));
+      var x = el('button', 'Retirer', 'lien'); x.type = 'button'; h.appendChild(x); it.appendChild(h);
+      it.appendChild(el('div', g.hsJ.projet, 'd'));
+      x.addEventListener('click', function () { hsEnvoyer(g.matricule, { projet: '', heures: 0 }, x); });
+      box.appendChild(it);
+    });
+  }
+  function hsEnvoyer(mat, hs, b) {
+    b.disabled = true; msg($('mHs'), 'Enregistrement…', 'info');
+    appel('dirEnregistrerPlanning', D.site, D.jour.date, [{ matricule: mat, demi: {}, hs: hs }], function (e) { b.disabled = false; msg($('mHs'), e, 'err'); },
+      function () { b.disabled = false; msg($('mHs'), hs.heures ? 'Heures sup. enregistrées.' : 'Heures sup. retirées.', 'ok'); $('hsHeures').value = ''; charger(true); });
+  }
+  $('hsAjout').addEventListener('click', function () {
+    var h = Number(String($('hsHeures').value).replace(',', '.'));
+    if (!$('hsProjet').value) return msg($('mHs'), 'Choisis le projet.', 'err');
+    if (!(h > 0) || h > 8) return msg($('mHs'), 'Nombre d\'heures entre 0,5 et 8.', 'err');
+    hsEnvoyer($('hsPers').value, { projet: $('hsProjet').value, heures: h, facturable: $('hsFact').checked }, $('hsAjout'));
+  });
   $('commeHier').addEventListener('click', function () {
     D.gens.forEach(function (g) {
       var tr = document.querySelector('#tPlan tr[data-m="' + g.matricule + '"]'); if (!tr) return;
@@ -1289,6 +1337,141 @@
     $('enrPlan').disabled = true; msg($('mPlan'), 'Enregistrement…', 'info');
     appel('dirEnregistrerPlanning', D.site, D.jour.date, lignes, function (e) { $('enrPlan').disabled = false; msg($('mPlan'), e, 'err'); },
       function (r) { $('enrPlan').disabled = false; msg($('mPlan'), 'Planning enregistré (' + r.n + ' case(s) modifiée(s)).', 'ok'); charger(true); });
+  });
+
+  /* ÉQUIPE > JOURNÉE : validation du soir, une carte par ouvrier (projets par demi-journée, heures sup.). */
+  var JR = { data: null, ouvert: '' };
+  var JOURS_C = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  function remplirJrDates() {
+    var s = $('jrDate'); if (s.options.length) return;
+    var d = new Date(D.jour.date + 'T12:00:00'), k = 0;
+    while (s.options.length < 7 && k < 12) {
+      if (d.getDay() !== 0) {
+        var iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        s.appendChild(new Option((k === 0 ? 'Aujourd\'hui, ' : '') + JOURS_C[d.getDay()] + ' ' + iso.slice(8) + '/' + iso.slice(5, 7), iso));
+      }
+      d.setDate(d.getDate() - 1); k++;
+    }
+  }
+  function chargerJournee() {
+    remplirJrDates();
+    if (!JR.data || JR.data.date !== $('jrDate').value) { $('jrListe').innerHTML = ''; $('jrListe').appendChild(el('p', 'Chargement…', 'vide')); }
+    appel('dirJournee', D.site, $('jrDate').value, function (e) { msg($('mJr'), e, 'err'); }, function (r) { JR.data = r; afficherJournee(); });
+  }
+  function hNb(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
+  function hTxt(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
+  function afficherJournee() {
+    var r = JR.data, box = $('jrListe'); box.innerHTML = '';
+    if (!r.ouvre) box.appendChild(el('p', 'Jour non travaillé.', 'doux'));
+    var reste = r.gens.filter(function (g) { return !g.absent && !g.valide; }).length;
+    $('jrTout').classList.toggle('hidden', !reste);
+    JR.cartes = [];
+    r.gens.slice().sort(function (a, b) { return (!!a.absent - !!b.absent) || (!!a.valide - !!b.valide) || a.nom.localeCompare(b.nom); })
+      .forEach(function (g) { box.appendChild(carteJour(g)); });
+  }
+  // Heures sup. proposées : celles déjà retenues, sinon le plus petit entre demandé et pointé (demandé si pas de sortie).
+  function hsDefaut(g) { var hs = g.hs; return hs.hRetenues !== '' ? hs.hRetenues : (hs.hPrevues ? (g.sortie ? Math.min(hs.hPrevues, hs.hMesurees || 0) : hs.hPrevues) : (hs.hMesurees || 0)); }
+  function selProjet(v) { var s = document.createElement('select'); optionsProjets(s, v); return s; }
+  function carteJour(g) {
+    if (g.absent) {
+      var it = el('div', '', 'item'), h = el('div', '', 'h'); h.appendChild(el('span', g.nom)); h.appendChild(tag(g.absence, 't-gr')); it.appendChild(h); return it;
+    }
+    var carte = el('div', '', 'cmd jr');
+    var tete = el('div', '', 'cmd-h');
+    var g1 = el('div', '', 'cmd-titre'); g1.appendChild(el('b', g.nom));
+    var res = g.demis.map(function (d) { return d.projets.length ? d.projets.join(' + ') : '?'; });
+    var uniq = res.filter(function (x, i) { return res.indexOf(x) === i; });
+    var resume = (uniq.length === 1 ? uniq[0] : g.demis.map(function (d, i) { return d.demi + ' : ' + res[i]; }).join(' · '));
+    if (g.hs) resume += ' · HS ' + hTxt(hsDefaut(g)) + ' h';
+    g1.appendChild(el('span', resume, 'doux'));
+    g1.appendChild(el('span', (g.arrivee || '?') + ' → ' + (g.sortie || 'pas de sortie'), 'doux'));
+    tete.appendChild(g1);
+    tete.appendChild(tag(g.valide ? 'Validé' : 'À valider', g.valide ? 't-ok' : 't-or'));
+    carte.appendChild(tete);
+    var det = el('div', '', 'cmd-detail' + (JR.ouvert === g.matricule ? '' : ' hidden'));
+    var refs = { demis: [], hs: null };
+    g.demis.forEach(function (d) {
+      det.appendChild(el('label', d.demi + ' (' + hTxt(d.heures) + ' h)'));
+      var zone = el('div', '', 'jr-demi'), lignes = [], plus = el('button', '+ Ajouter un projet', 'lien'); plus.type = 'button';
+      function maj() { lignes.forEach(function (l) { l.h.classList.toggle('hidden', lignes.length < 2); }); plus.classList.toggle('hidden', lignes.length >= 3); }
+      function ajouter(v, h) {
+        var row = el('div', '', 'jr-ligne'), s = selProjet(v), i = document.createElement('input');
+        i.inputMode = 'decimal'; i.autocomplete = 'off'; i.value = h !== undefined ? hTxt(h) : ''; i.setAttribute('aria-label', 'Heures'); i.className = 'jr-h';
+        row.appendChild(s); row.appendChild(i); zone.insertBefore(row, plus); lignes.push({ s: s, h: i }); maj();
+      }
+      plus.addEventListener('click', function () {
+        var n = lignes.length + 1; lignes.forEach(function (l) { l.h.value = hTxt(d.heures / n); }); ajouter('', d.heures / n);
+      });
+      zone.appendChild(plus);
+      (d.projets.length ? d.projets : ['']).forEach(function (p) { ajouter(p, d.repartition[p]); });
+      det.appendChild(zone);
+      refs.demis.push({ demi: d.demi, heures: d.heures, lignes: lignes });
+    });
+    var hsZone = el('div', '', 'jr-hs');
+    function hsBloc(hs) {
+      hsZone.innerHTML = '';
+      hsZone.appendChild(el('label', 'Heures sup.'));
+      var info = [];
+      if (hs.hPrevues) info.push('demandées : ' + hTxt(hs.hPrevues) + ' h' + (hs.prevu ? ' sur ' + hs.prevu : ''));
+      info.push('pointage : ' + (g.sortie ? hTxt(hs.hMesurees || 0) + ' h après l\'horaire' : 'pas de sortie'));
+      hsZone.appendChild(el('p', info.join(' · '), 'doux pp-aide'));
+      var row = el('div', '', 'jr-ligne'), s = selProjet(hs.projet || ''), i = document.createElement('input');
+      i.inputMode = 'decimal'; i.autocomplete = 'off'; i.className = 'jr-h'; i.setAttribute('aria-label', 'Heures sup. retenues');
+      var def = hsDefaut({ hs: hs, sortie: g.sortie });
+      i.value = hTxt(def); row.appendChild(s); row.appendChild(i); hsZone.appendChild(row);
+      var lf = el('label', '', 'coche-l'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!hs.facturable;
+      lf.appendChild(cb); lf.appendChild(document.createTextNode(' À facturer au client')); hsZone.appendChild(lf);
+      refs.hs = { s: s, h: i, f: cb };
+    }
+    if (g.hs) hsBloc(g.hs);
+    else { var bh = el('button', '+ Heures sup.', 'lien'); bh.type = 'button'; bh.addEventListener('click', function () { hsBloc({ projet: '', hPrevues: 0, hMesurees: 0, hRetenues: 0, facturable: false }); }); hsZone.appendChild(bh); }
+    det.appendChild(hsZone);
+    var m = el('div', '', 'msg'); det.appendChild(m);
+    carte.appendChild(det);
+    var actions = el('div', '', 'barre jr-actions');
+    var bv = el('button', '', 'btn petit'); bv.type = 'button'; bv.appendChild(LM.icone('check')); bv.appendChild(document.createTextNode(g.valide ? 'Revalider' : 'Valider'));
+    var bc = el('button', '', 'btn petit clair'); bc.type = 'button'; bc.appendChild(document.createTextNode(JR.ouvert === g.matricule ? 'Fermer' : 'Corriger'));
+    actions.appendChild(bv); actions.appendChild(bc); carte.appendChild(actions);
+    bc.addEventListener('click', function () {
+      var ouvrir = det.classList.contains('hidden'); det.classList.toggle('hidden', !ouvrir); bc.textContent = ouvrir ? 'Fermer' : 'Corriger'; JR.ouvert = ouvrir ? g.matricule : '';
+    });
+    var lire = function () {
+      var l = { matricule: g.matricule, demis: {} }, err = '';
+      refs.demis.forEach(function (d) {
+        var pr = [], rep = {}, somme = 0;
+        d.lignes.forEach(function (x) { if (x.s.value && pr.indexOf(x.s.value) < 0) { pr.push(x.s.value); rep[x.s.value] = hNb(x.h.value); somme += hNb(x.h.value); } });
+        if (!pr.length) err = 'Choisis le travail du ' + d.demi.toLowerCase() + '.';
+        if (pr.length > 1 && Math.abs(somme - d.heures) > 0.05) err = d.demi + ' : le total des heures doit faire ' + hTxt(d.heures) + ' h (actuellement ' + hTxt(somme) + ' h).';
+        l.demis[d.demi] = { projets: pr, repartition: pr.length > 1 ? rep : {} };
+      });
+      if (refs.hs) {
+        var h = hNb(refs.hs.h.value);
+        if (h && !refs.hs.s.value) err = 'Choisis le projet des heures sup.';
+        if (h > 8) err = 'Heures sup. : 8 h au maximum.';
+        l.hs = { projet: refs.hs.s.value, heures: h, facturable: refs.hs.f.checked };
+      }
+      return { ligne: l, err: err };
+    };
+    JR.cartes.push({ g: g, lire: lire, m: m, det: det });
+    bv.addEventListener('click', function () {
+      var x = lire(); if (x.err) { det.classList.remove('hidden'); bc.textContent = 'Fermer'; return msg(m, x.err, 'err'); }
+      bv.disabled = true; msg(m, 'Enregistrement…', 'info');
+      appel('dirJourneeValider', D.site, JR.data.date, [x.ligne], function (e) { bv.disabled = false; msg(m, e, 'err'); }, function (r) {
+        JR.ouvert = ''; JR.data = r; afficherJournee(); msg($('mJr'), 'Validé : ' + g.nom + '.', 'ok'); setTimeout(function () { msg($('mJr'), ''); }, 5000);
+      });
+    });
+    return carte;
+  }
+  $('jrDate').addEventListener('change', function () { JR.ouvert = ''; msg($('mJr'), ''); chargerJournee(); });
+  $('jrTout').addEventListener('click', function () {
+    var lignes = [], bloque = '';
+    JR.cartes.forEach(function (c) { if (c.g.valide) return; var x = c.lire(); if (x.err) { if (!bloque) { bloque = c.g.nom + ' : ' + x.err; c.det.classList.remove('hidden'); msg(c.m, x.err, 'err'); } } else lignes.push(x.ligne); });
+    if (bloque) return msg($('mJr'), 'À corriger d\'abord : ' + bloque, 'err');
+    if (!lignes.length) return;
+    $('jrTout').disabled = true; msg($('mJr'), 'Enregistrement…', 'info');
+    appel('dirJourneeValider', D.site, JR.data.date, lignes, function (e) { $('jrTout').disabled = false; msg($('mJr'), e, 'err'); }, function (r) {
+      $('jrTout').disabled = false; JR.data = r; afficherJournee(); msg($('mJr'), lignes.length + ' personne(s) validée(s).', 'ok');
+    });
   });
 
   function remplirValider() {
@@ -1469,7 +1652,7 @@
     g1.appendChild(el('b', l.nom));
     var payes = l.jours - l.absNonPayee;
     g1.appendChild(el('span', [payes + ' j payés sur ' + l.jours, l.absNonPayee ? l.absNonPayee + ' non payé(s)' : '', l.retards ? l.retards + ' retard(s)' : '',
-      l.hsRetenues ? String(l.hsRetenues).replace('.', ',') + ' h sup.' : ''].filter(Boolean).join(' · '), 'doux'));
+      (l.hsRetenues !== '' ? l.hsRetenues : l.hsValidees) ? String(l.hsRetenues !== '' ? l.hsRetenues : l.hsValidees).replace('.', ',') + ' h sup.' : ''].filter(Boolean).join(' · '), 'doux'));
     h.appendChild(g1);
     var tags = el('div', '', 'tags');
     tags.appendChild(el('span', l.statut, 'tag ' + (l.statut === 'Payé' ? 't-ok' : l.statut === 'Validé' ? 't-or' : 't-gr')));
@@ -1479,7 +1662,7 @@
     if (l.statut === 'Brouillon' && l.points) carte.appendChild(el('div', l.points, 'pp-points'));
     var det = el('div', '', 'cmd-detail' + (PP.ouvert === l.matricule ? '' : ' hidden'));
     var dl = el('dl', '', 'fiche');
-    var hs = l.hsRetenues || 0;
+    var hs = l.hsRetenues !== '' ? l.hsRetenues : (l.hsValidees || 0);
     [['Salaire de base', ppNet(l.salaire)], ['Retenue (absence non payée)', l.retenue ? '− ' + ppNet(l.retenue) : '0'],
      ['Heures sup.' + (hs ? ' (' + String(hs).replace('.', ',') + ' h × ' + argent$(l.taux) + ')' : ''), hs ? '+ ' + ppNet(l.hsMontant) : '0'],
      ['Prime', l.prime ? '+ ' + ppNet(l.prime) : '0'], ['Avance', l.avance ? '− ' + ppNet(l.avance) : '0'], ['Net à payer', ppNet(l.net)]]
@@ -1503,11 +1686,10 @@
     function nombre(v, ph) { var x = document.createElement('input'); x.type = 'text'; x.inputMode = 'decimal'; x.autocomplete = 'off'; x.value = v === '' || v === 0 ? '' : String(v).replace('.', ','); if (ph !== undefined) x.placeholder = ph; return x; }
     if (l.statut === 'Brouillon') {
       var iP = champ('Prime ($)', nombre(l.prime, '0')), iA = champ('Avance déjà versée ($)', nombre(l.avance, '0'));
-      var iH = champ('Heures sup. à payer (h)', nombre(l.hsRetenues, '0'));
+      var iH = champ('Heures sup. à payer (h)', nombre(l.hsRetenues, String(l.hsValidees || 0).replace('.', ',')));
       var iN = champ('Note', document.createElement('input')); iN.value = l.note; iN.autocomplete = 'off';
       det.appendChild(gr);
-      var aide = el('p', l.hsMesurees ? 'Pointage : ' + String(l.hsMesurees).replace('.', ',') + ' h après l\'horaire (tranches de 30 min). Rien n\'est payé tant que tu n\'écris pas les heures sup. réellement demandées. ' : 'Aucune heure après l\'horaire au pointage. ', 'doux pp-aide');
-      if (l.hsMesurees) { var rem = el('button', 'Reprendre ' + String(l.hsMesurees).replace('.', ',') + ' h', 'lien'); rem.type = 'button'; rem.addEventListener('click', function () { iH.value = String(l.hsMesurees).replace('.', ','); iH.focus(); }); aide.appendChild(rem); }
+      var aide = el('p', 'Heures sup. validées dans Équipe > Journée : ' + String(l.hsValidees || 0).replace('.', ',') + ' h (pointage : ' + String(l.hsMesurees).replace('.', ',') + ' h après l\'horaire). Laisse vide pour payer les heures validées, ou écris un autre nombre.', 'doux pp-aide');
       det.appendChild(aide);
       var enr = bouton('check', 'Enregistrer'), val = bouton('lock', 'Valider', true);
       var champs = function () { return { prime: iP.value.trim(), avance: iA.value.trim(), hs: iH.value.trim(), note: iN.value.trim() }; };

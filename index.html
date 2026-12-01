@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=22">
-<link rel="stylesheet" href="assets/app.css?v=22">
+<link rel="stylesheet" href="assets/icones.css?v=23">
+<link rel="stylesheet" href="assets/app.css?v=23">
 </head>
 <body>
 <header class="tete"><div class="dans"><img class="logo" id="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui"></span></div></header>
@@ -65,7 +65,7 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=22"></script>
+<script src="assets/app.js?v=23"></script>
 <script>
 (function () {
   var $ = LM.$, CLE = 'lamano_appareil', FILE = 'lamano_file';
@@ -122,31 +122,12 @@
     $('btnPointer').dataset.type = prochain;
   }
 
+  var choixTravail = null;
   function construireTravail(u) {
-    var box = $('listeTravail'); box.innerHTML = '';
-    u.plan.forEach(function (p) {
-      box.appendChild(LM.el('label', p.demi));
-      var s = document.createElement('select'); s.dataset.demi = p.demi;
-      s.appendChild(new Option('Choisir…', ''));
-      var g = {};
-      u.projets.forEach(function (x) {
-        if (!g[x.groupe]) { g[x.groupe] = document.createElement('optgroup'); g[x.groupe].label = x.groupe; s.appendChild(g[x.groupe]); }
-        g[x.groupe].appendChild(new Option(x.valeur, x.valeur));
-      });
-      s.appendChild(new Option('Autre / je ne sais pas', 'Autre (à attribuer)'));
-      if (p.prevu) {
-        if (!Array.prototype.some.call(s.options, function (o) { return o.value === p.prevu; })) s.appendChild(new Option(p.prevu, p.prevu));
-        s.value = p.prevu;
-      }
-      box.appendChild(s);
-    });
+    choixTravail = LM.travail($('listeTravail'), { plan: u.plan, projets: u.projets, fin: u.fin, hs: u.hs });
     $('blocTravail').classList.remove('hidden');
   }
-  function travailChoisi() {
-    var c = {}, manque = false;
-    document.querySelectorAll('#listeTravail select').forEach(function (s) { if (!s.value) manque = true; c[s.dataset.demi] = s.value; });
-    return manque ? null : c;
-  }
+  function travailChoisi() { return choixTravail ? choixTravail.valeur() : null; }
 
   // Scanner le QR du bureau sans quitter l'app
   $('btnScanner').addEventListener('click', function () {
@@ -174,7 +155,7 @@
     if (type === 'Sortie') {
       var c = travailChoisi();
       if (!c) { LM.msg($('msgAction'), 'Choisissez le travail du matin' + (etat.user.demi.length > 1 ? ' et de l\'après-midi.' : '.'), 'err'); return; }
-      d.confirm = c;
+      d.confirm = c.confirm; d.hsProjet = c.hsProjet;
     }
     boutons(false);
     LM.msg($('msgAction'), 'Recherche de votre position…', 'info');

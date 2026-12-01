@@ -1,6 +1,6 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-02.2';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-02.3';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
@@ -150,5 +150,50 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifier(); });
   }
 
-  window.LM = { VERSION: VERSION, nouvelleVersion: nouvelleVersion, mettreAJour: mettreAJour, surveillerVersion: surveillerVersion, api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto };
+  // Choix du travail à la sortie (téléphone de l'ouvrier et téléphone bureau) : 1 à 3 projets par demi-journée,
+  // et le projet des heures sup. quand la sortie est au moins 30 min après l'horaire.
+  // o = { plan: [{ demi, prevu }], projets: [{ valeur, groupe }], fin: 'HH:MM', hs: { projet, heures } | null, heure: 'HH:MM', libelle(demi) }
+  function travail(box, o) {
+    box.innerHTML = '';
+    function choix(v) {
+      var s = document.createElement('select'); s.appendChild(new Option('Choisir…', ''));
+      var g = {};
+      (o.projets || []).forEach(function (x) {
+        if (!g[x.groupe]) { g[x.groupe] = document.createElement('optgroup'); g[x.groupe].label = x.groupe; s.appendChild(g[x.groupe]); }
+        g[x.groupe].appendChild(new Option(x.valeur, x.valeur));
+      });
+      s.appendChild(new Option('Autre / je ne sais pas', 'Autre (à attribuer)'));
+      if (v && !Array.prototype.some.call(s.options, function (op) { return op.value === v; })) s.appendChild(new Option(v, v));
+      s.value = v || '';
+      return s;
+    }
+    var lignes = [];
+    (o.plan || []).forEach(function (p) {
+      box.appendChild(el('label', o.libelle ? o.libelle(p.demi) : p.demi));
+      var zone = el('div', '', 'travail-demi'); box.appendChild(zone);
+      var sels = [], plus = el('button', '+ Ajouter un projet', 'lien'); plus.type = 'button'; zone.appendChild(plus);
+      function ajouter(v) { var s = choix(v); s.dataset.demi = p.demi; zone.insertBefore(s, plus); sels.push(s); plus.classList.toggle('hidden', sels.length >= 3); return s; }
+      plus.addEventListener('click', function () { ajouter('').focus(); });
+      var vals = String(p.prevu || '').split(' + ').filter(Boolean);
+      (vals.length ? vals : ['']).forEach(ajouter);
+      lignes.push({ demi: p.demi, sels: sels });
+    });
+    var hsSel = null, mn = function (hm) { var x = String(hm || '').split(':'); return Number(x[0]) * 60 + Number(x[1] || 0); };
+    var heure = o.heure || new Date().toTimeString().slice(0, 5);
+    if (o.fin && mn(heure) - mn(o.fin) >= 30) {
+      box.appendChild(el('label', 'Heures sup. (après ' + o.fin + ') : sur quel projet ?'));
+      var dernier = lignes.length ? lignes[lignes.length - 1].sels[0].value : '';
+      hsSel = choix(o.hs ? o.hs.projet : dernier); box.appendChild(hsSel);
+      if (o.hs) box.appendChild(el('p', 'Prévu par le responsable : ' + String(o.hs.heures).replace('.', ',') + ' h sur ' + o.hs.projet + '.', 'doux'));
+    }
+    return {
+      valeur: function () {
+        var c = {}, manque = false;
+        lignes.forEach(function (l) { var v = l.sels.map(function (s) { return s.value; }).filter(Boolean); if (!v.length) manque = true; c[l.demi] = v; });
+        return manque ? null : { confirm: c, hsProjet: hsSel ? hsSel.value : '' };
+      }
+    };
+  }
+
+  window.LM = { VERSION: VERSION, nouvelleVersion: nouvelleVersion, mettreAJour: mettreAJour, surveillerVersion: surveillerVersion, api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto, travail: travail };
 })();
