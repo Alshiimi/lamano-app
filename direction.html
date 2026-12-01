@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=21">
-<link rel="stylesheet" href="assets/app.css?v=21">
+<link rel="stylesheet" href="assets/icones.css?v=22">
+<link rel="stylesheet" href="assets/app.css?v=22">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -341,7 +341,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=21"></script>
+<script src="assets/app.js?v=22"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1469,7 +1469,7 @@
     g1.appendChild(el('b', l.nom));
     var payes = l.jours - l.absNonPayee;
     g1.appendChild(el('span', [payes + ' j payés sur ' + l.jours, l.absNonPayee ? l.absNonPayee + ' non payé(s)' : '', l.retards ? l.retards + ' retard(s)' : '',
-      (l.hsRetenues !== '' ? l.hsRetenues : l.hsMesurees) ? String(l.hsRetenues !== '' ? l.hsRetenues : l.hsMesurees).replace('.', ',') + ' h sup.' : ''].filter(Boolean).join(' · '), 'doux'));
+      l.hsRetenues ? String(l.hsRetenues).replace('.', ',') + ' h sup.' : ''].filter(Boolean).join(' · '), 'doux'));
     h.appendChild(g1);
     var tags = el('div', '', 'tags');
     tags.appendChild(el('span', l.statut, 'tag ' + (l.statut === 'Payé' ? 't-ok' : l.statut === 'Validé' ? 't-or' : 't-gr')));
@@ -1479,7 +1479,7 @@
     if (l.statut === 'Brouillon' && l.points) carte.appendChild(el('div', l.points, 'pp-points'));
     var det = el('div', '', 'cmd-detail' + (PP.ouvert === l.matricule ? '' : ' hidden'));
     var dl = el('dl', '', 'fiche');
-    var hs = l.hsRetenues !== '' ? l.hsRetenues : l.hsMesurees;
+    var hs = l.hsRetenues || 0;
     [['Salaire de base', ppNet(l.salaire)], ['Retenue (absence non payée)', l.retenue ? '− ' + ppNet(l.retenue) : '0'],
      ['Heures sup.' + (hs ? ' (' + String(hs).replace('.', ',') + ' h × ' + argent$(l.taux) + ')' : ''), hs ? '+ ' + ppNet(l.hsMontant) : '0'],
      ['Prime', l.prime ? '+ ' + ppNet(l.prime) : '0'], ['Avance', l.avance ? '− ' + ppNet(l.avance) : '0'], ['Net à payer', ppNet(l.net)]]
@@ -1503,10 +1503,12 @@
     function nombre(v, ph) { var x = document.createElement('input'); x.type = 'text'; x.inputMode = 'decimal'; x.autocomplete = 'off'; x.value = v === '' || v === 0 ? '' : String(v).replace('.', ','); if (ph !== undefined) x.placeholder = ph; return x; }
     if (l.statut === 'Brouillon') {
       var iP = champ('Prime ($)', nombre(l.prime, '0')), iA = champ('Avance déjà versée ($)', nombre(l.avance, '0'));
-      var iH = champ('Heures sup. retenues (h)', nombre(l.hsRetenues, String(l.hsMesurees).replace('.', ',')));
+      var iH = champ('Heures sup. à payer (h)', nombre(l.hsRetenues, '0'));
       var iN = champ('Note', document.createElement('input')); iN.value = l.note; iN.autocomplete = 'off';
       det.appendChild(gr);
-      det.appendChild(el('p', 'Heures sup. mesurées : ' + String(l.hsMesurees).replace('.', ',') + ' h. Laisse vide pour garder la mesure, ou écris le nombre d\'heures à payer (0 si elles ne sont pas dues).', 'doux pp-aide'));
+      var aide = el('p', l.hsMesurees ? 'Pointage : ' + String(l.hsMesurees).replace('.', ',') + ' h après l\'horaire (tranches de 30 min). Rien n\'est payé tant que tu n\'écris pas les heures sup. réellement demandées. ' : 'Aucune heure après l\'horaire au pointage. ', 'doux pp-aide');
+      if (l.hsMesurees) { var rem = el('button', 'Reprendre ' + String(l.hsMesurees).replace('.', ',') + ' h', 'lien'); rem.type = 'button'; rem.addEventListener('click', function () { iH.value = String(l.hsMesurees).replace('.', ','); iH.focus(); }); aide.appendChild(rem); }
+      det.appendChild(aide);
       var enr = bouton('check', 'Enregistrer'), val = bouton('lock', 'Valider', true);
       var champs = function () { return { prime: iP.value.trim(), avance: iA.value.trim(), hs: iH.value.trim(), note: iN.value.trim() }; };
       var change = function () { var c = champs(); return c.prime !== (l.prime ? String(l.prime).replace('.', ',') : '') || c.avance !== (l.avance ? String(l.avance).replace('.', ',') : '') || c.hs !== (l.hsRetenues === '' ? '' : String(l.hsRetenues).replace('.', ',')) || c.note !== l.note; };
