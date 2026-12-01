@@ -298,3 +298,12 @@ dl.fiche dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .chiffres.liens.quatre button span { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 380px) { .chiffres.liens.quatre button span { font-size: 12px; } .chiffres.liens.quatre { gap: 6px; } }
 .afaire .af-voir { justify-content: center; color: var(--orange); font-weight: 700; font-size: 15px; }
+
+/* Direction > Argent > Paie */
+.pp .pp-net { font: 600 17px var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pp-points { margin: -2px 14px 10px; padding: 7px 10px; border-radius: 8px; background: var(--orange-pale); color: var(--orange); font-size: 13.5px; line-height: 1.35; }
+.pp .cmd-detail dl.fiche dd { text-align: right; font-variant-numeric: tabular-nums; }
+.pp .cmd-detail dl.fiche dt:last-of-type, .pp .cmd-detail dl.fiche dd:last-of-type { border-top: 1px solid var(--trait); padding-top: 6px; }
+.pp-aide { font-size: 13.5px; margin: 8px 0 0; }
+.pp-regles { font-size: 13.5px; margin-top: 14px; }
+#ppMois { max-width: 280px; }

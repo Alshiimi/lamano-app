@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=20">
-<link rel="stylesheet" href="assets/app.css?v=20">
+<link rel="stylesheet" href="assets/icones.css?v=21">
+<link rel="stylesheet" href="assets/app.css?v=21">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -274,14 +274,11 @@
       <div id="clListe"><p class="vide">Chargement…</p></div>
     </div>
     <div data-vue="paie" class="hidden">
-      <div class="carte" style="max-width:640px">
-        <h2>Pré-paie</h2>
-        <p class="doux">Jours payés, retenues proposées (absence non autorisée, non pointé, mise à pied), retards et heures après l'horaire, pour chaque ouvrier. Résultat dans l'onglet « Pré-paie » du fichier Pointage. Préparée toute seule le 1er du mois ; paie au plus tard le 5.</p>
-        <label for="ppMois">Mois</label><select id="ppMois"></select>
-        <button class="btn" id="ppGo" style="max-width:360px">Préparer ou recalculer</button>
-        <div class="msg" id="mPaie"></div>
-        <p class="doux">Une ligne mise sur « Validé » ou « Payé » n'est plus recalculée. Prime, avance et note saisies à la main restent.</p>
-      </div>
+      <div class="barre"><select id="ppMois" aria-label="Mois de paie"></select><button class="btn petit clair" id="ppGo" type="button"><i class="ti ti-refresh" aria-hidden="true"></i>Recalculer</button></div>
+      <div class="carte releve" id="ppReleve"><div class="releve-haut"><span class="doux">Chargement…</span></div></div>
+      <div class="msg" id="mPaie"></div>
+      <div id="ppListe"></div>
+      <p class="doux pp-regles">Brouillon : recalculé à chaque « Recalculer », prime, avance, heures sup. et note gardées. Validé : figé, fiche de paie créée dans le Drive. Payé : quand toute l'équipe est payée, un seul bon de caisse « Salaires atelier » est enregistré pour le total. Heures sup. : tranches de 30 min après l'horaire, payées au taux horaire du référentiel (salaire ÷ heures standard du mois).</p>
     </div>
   </section>
 
@@ -344,7 +341,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=20"></script>
+<script src="assets/app.js?v=21"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -412,6 +409,7 @@
     if (sous === 'clients' && D) chargerClients();
     if (sous === 'besoins' && D && !CH.R) chargerChiffrage();
     if (sous === 'personnel' && D) chargerPersonnel();
+    if (sous === 'paie' && D) chargerPaie();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -1425,16 +1423,129 @@
     });
     s.selectedIndex = a.getDate() <= 10 ? 1 : 0;
   }
-  $('ppGo').addEventListener('click', function () {
-    $('ppGo').disabled = true; msg($('mPaie'), 'Calcul en cours…', 'info');
-    appel('dirPrePaie', D.site, $('ppMois').value, function (e) { $('ppGo').disabled = false; msg($('mPaie'), e, 'err'); }, function (r) {
-      $('ppGo').disabled = false;
+  /* ARGENT > PAIE : une carte par employé, prime / avance / heures sup., valider (fiche PDF), payé, bon de caisse unique. */
+  var PP = { data: null, ouvert: '' };
+  function ppNet(x) { return argent$(x) + ' $'; }
+  function chargerPaie() {
+    var mois = $('ppMois').value; if (!mois) return;
+    if (!PP.data || PP.data.mois !== mois) { $('ppListe').innerHTML = ''; $('ppReleve').innerHTML = '<div class="releve-haut"><span class="doux">Chargement…</span></div>'; }
+    appel('dirPaie', D.site, mois, function (e) { msg($('mPaie'), e, 'err'); }, function (r) { PP.data = r; afficherPaie(); });
+  }
+  function ppPreparer(b) {
+    b.disabled = true; msg($('mPaie'), 'Calcul en cours…', 'info');
+    appel('dirPrePaie', D.site, $('ppMois').value, function (e) { b.disabled = false; msg($('mPaie'), e, 'err'); }, function (r) {
+      b.disabled = false;
       if (!r.ok) return msg($('mPaie'), r.msg, 'err');
-      var box = $('mPaie'); box.className = 'msg ok';
-      box.textContent = 'Pré-paie de ' + r.mois + ' : ' + r.ecrites + ' ligne(s) calculée(s)' + (r.figees ? ', ' + r.figees + ' déjà validée(s)' : '') + ', ' + r.points + ' avec un point à vérifier. ';
-      var lien = el('a', 'Ouvrir l\'onglet Pré-paie'); lien.href = r.url; lien.target = '_blank'; lien.rel = 'noopener'; box.appendChild(lien);
+      msg($('mPaie'), r.ecrites + ' ligne(s) recalculée(s)' + (r.figees ? ', ' + r.figees + ' déjà validée(s) gardée(s)' : '') + '.', 'ok');
+      setTimeout(function () { msg($('mPaie'), ''); }, 6000);
+      chargerPaie();
     });
-  });
+  }
+  function afficherPaie() {
+    var r = PP.data, t = r.total, rel = $('ppReleve'); rel.innerHTML = '';
+    var haut = el('div', '', 'releve-haut');
+    haut.appendChild(el('span', 'Net à payer, ' + r.nomMois, 'doux'));
+    haut.appendChild(el('b', ppNet(t.net), 'releve-solde'));
+    rel.appendChild(haut);
+    [['À contrôler', t.brouillon], ['Validés, à payer', t.valide], ['Payés', t.paye + ' sur ' + r.lignes.length]].forEach(function (x) {
+      var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', x[0])); l.appendChild(el('b', String(x[1]))); rel.appendChild(l);
+    });
+    if (r.bon) { var lb = el('div', '', 'releve-ligne'); lb.appendChild(el('span', 'Bon de caisse « Salaires atelier »')); lb.appendChild(el('b', r.bon, 'c-ok')); rel.appendChild(lb); }
+    var box = $('ppListe'); box.innerHTML = '';
+    if (!r.lignes.length) {
+      var v = el('div', '', 'carte');
+      v.appendChild(el('p', 'Pas encore de pré-paie pour ' + r.nomMois + '.', 'vide'));
+      var b = el('button', '', 'btn'); b.type = 'button'; b.appendChild(LM.icone('calculator')); b.appendChild(document.createTextNode('Préparer la paie de ' + r.nomMois));
+      b.addEventListener('click', function () { ppPreparer(b); }); v.appendChild(b); box.appendChild(v); return;
+    }
+    var ordre = { 'Brouillon': 0, 'Validé': 1, 'Payé': 2 };
+    r.lignes.slice().sort(function (a, b) { return (ordre[a.statut] - ordre[b.statut]) || a.matricule.localeCompare(b.matricule); })
+      .forEach(function (l) { box.appendChild(cartePaie(l)); });
+  }
+  function cartePaie(l) {
+    var carte = el('div', '', 'cmd pp');
+    var h = el('button', '', 'cmd-h'); h.type = 'button'; h.setAttribute('aria-expanded', PP.ouvert === l.matricule ? 'true' : 'false');
+    var g1 = el('div', '', 'cmd-titre');
+    g1.appendChild(el('b', l.nom));
+    var payes = l.jours - l.absNonPayee;
+    g1.appendChild(el('span', [payes + ' j payés sur ' + l.jours, l.absNonPayee ? l.absNonPayee + ' non payé(s)' : '', l.retards ? l.retards + ' retard(s)' : '',
+      (l.hsRetenues !== '' ? l.hsRetenues : l.hsMesurees) ? String(l.hsRetenues !== '' ? l.hsRetenues : l.hsMesurees).replace('.', ',') + ' h sup.' : ''].filter(Boolean).join(' · '), 'doux'));
+    h.appendChild(g1);
+    var tags = el('div', '', 'tags');
+    tags.appendChild(el('span', l.statut, 'tag ' + (l.statut === 'Payé' ? 't-ok' : l.statut === 'Validé' ? 't-or' : 't-gr')));
+    tags.appendChild(el('b', ppNet(l.net), 'pp-net'));
+    h.appendChild(tags);
+    carte.appendChild(h);
+    if (l.statut === 'Brouillon' && l.points) carte.appendChild(el('div', l.points, 'pp-points'));
+    var det = el('div', '', 'cmd-detail' + (PP.ouvert === l.matricule ? '' : ' hidden'));
+    var dl = el('dl', '', 'fiche');
+    var hs = l.hsRetenues !== '' ? l.hsRetenues : l.hsMesurees;
+    [['Salaire de base', ppNet(l.salaire)], ['Retenue (absence non payée)', l.retenue ? '− ' + ppNet(l.retenue) : '0'],
+     ['Heures sup.' + (hs ? ' (' + String(hs).replace('.', ',') + ' h × ' + argent$(l.taux) + ')' : ''), hs ? '+ ' + ppNet(l.hsMontant) : '0'],
+     ['Prime', l.prime ? '+ ' + ppNet(l.prime) : '0'], ['Avance', l.avance ? '− ' + ppNet(l.avance) : '0'], ['Net à payer', ppNet(l.net)]]
+      .forEach(function (x) { dl.appendChild(el('dt', x[0])); dl.appendChild(el('dd', x[1])); });
+    det.appendChild(dl);
+    var m = el('div', '', 'msg'), actions = el('div', '', 'barre');
+    function bouton(ic, txt, clair) { var b = el('button', '', 'btn petit' + (clair ? ' clair' : '')); b.type = 'button'; b.appendChild(LM.icone(ic)); b.appendChild(document.createTextNode(txt)); actions.appendChild(b); return b; }
+    function fin(r, texte) { PP.data = r; afficherPaie(); if (texte) msg($('mPaie'), texte, 'ok'); }
+    function statut(b, action, opts, texte) {
+      b.disabled = true; msg(m, action === 'valider' ? 'Validation et fiche de paie en cours…' : 'Enregistrement…', 'info');
+      appel('dirPaieStatut', D.site, PP.data.mois, l.matricule, action, opts || {}, function (e) { b.disabled = false; msg(m, e, 'err'); }, function (r) {
+        var t = texte;
+        if (action === 'payer' && r.bon && !PP.data.bon) t = 'Toute l\'équipe est payée. Bon de caisse ' + r.bon + ' « Salaires atelier » enregistré : ' + ppNet(r.total.net) + '.';
+        if (r.bonErreur) { fin(r); msg($('mPaie'), 'Toute l\'équipe est payée, mais le bon de caisse n\'a pas pu être créé : ' + r.bonErreur + ' Fais-le à la main (Salaires atelier, ' + ppNet(r.total.net) + ').', 'err'); return; }
+        if (action !== 'brouillon') PP.ouvert = '';
+        fin(r, t);
+      });
+    }
+    var gr = el('div', '', 'grille');
+    function champ(lib, node) { var d = el('div'); d.appendChild(el('label', lib)); d.appendChild(node); gr.appendChild(d); return node; }
+    function nombre(v, ph) { var x = document.createElement('input'); x.type = 'text'; x.inputMode = 'decimal'; x.autocomplete = 'off'; x.value = v === '' || v === 0 ? '' : String(v).replace('.', ','); if (ph !== undefined) x.placeholder = ph; return x; }
+    if (l.statut === 'Brouillon') {
+      var iP = champ('Prime ($)', nombre(l.prime, '0')), iA = champ('Avance déjà versée ($)', nombre(l.avance, '0'));
+      var iH = champ('Heures sup. retenues (h)', nombre(l.hsRetenues, String(l.hsMesurees).replace('.', ',')));
+      var iN = champ('Note', document.createElement('input')); iN.value = l.note; iN.autocomplete = 'off';
+      det.appendChild(gr);
+      det.appendChild(el('p', 'Heures sup. mesurées : ' + String(l.hsMesurees).replace('.', ',') + ' h. Laisse vide pour garder la mesure, ou écris le nombre d\'heures à payer (0 si elles ne sont pas dues).', 'doux pp-aide'));
+      var enr = bouton('check', 'Enregistrer'), val = bouton('lock', 'Valider', true);
+      var champs = function () { return { prime: iP.value.trim(), avance: iA.value.trim(), hs: iH.value.trim(), note: iN.value.trim() }; };
+      var change = function () { var c = champs(); return c.prime !== (l.prime ? String(l.prime).replace('.', ',') : '') || c.avance !== (l.avance ? String(l.avance).replace('.', ',') : '') || c.hs !== (l.hsRetenues === '' ? '' : String(l.hsRetenues).replace('.', ',')) || c.note !== l.note; };
+      enr.addEventListener('click', function () {
+        if (!change()) return msg(m, 'Rien n\'a changé.', 'info');
+        enr.disabled = true; msg(m, 'Enregistrement…', 'info');
+        appel('dirPaieMaj', D.site, PP.data.mois, l.matricule, champs(), function (e) { enr.disabled = false; msg(m, e, 'err'); }, function (r) { fin(r, 'Enregistré : ' + l.nom + '.'); });
+      });
+      val.addEventListener('click', function () {
+        if (!change()) return statut(val, 'valider', {}, 'Validé : ' + l.nom + '. Fiche de paie créée.');
+        val.disabled = true; msg(m, 'Enregistrement…', 'info');
+        appel('dirPaieMaj', D.site, PP.data.mois, l.matricule, champs(), function (e) { val.disabled = false; msg(m, e, 'err'); }, function (r) { PP.data = r; statut(val, 'valider', {}, 'Validé : ' + l.nom + '. Fiche de paie créée.'); });
+      });
+    } else if (l.statut === 'Validé') {
+      var iD = champ('Date de paiement', document.createElement('input')); iD.type = 'date'; iD.value = D.jour.date;
+      var iM = champ('Mode de paiement', document.createElement('select')); ['Espèces', 'Mobile money', 'Virement'].forEach(function (x) { iM.appendChild(new Option(x)); });
+      det.appendChild(gr);
+      var pay = bouton('cash', 'Marquer payé'), retour = bouton('arrow-back-up', 'Repasser en brouillon', true);
+      pay.addEventListener('click', function () { statut(pay, 'payer', { date: iD.value, mode: iM.value }, 'Payé : ' + l.nom + ' (' + ppNet(l.net) + ').'); });
+      retour.addEventListener('click', function () { statut(retour, 'brouillon', {}, l.nom + ' repassé en brouillon.'); });
+    } else {
+      det.appendChild(el('p', 'Payé le ' + (l.payeLe ? l.payeLe.split('-').reverse().join('/') : '?') + ' · ' + (l.mode || 'Espèces') + (l.validePar ? ' · validé par ' + l.validePar : '') + '.', 'doux'));
+    }
+    if (l.fiche) { var a = el('a', '', 'btn petit clair'); a.href = l.fiche; a.target = '_blank'; a.rel = 'noopener'; a.appendChild(LM.icone('file-text')); a.appendChild(document.createTextNode('Fiche de paie (PDF)')); actions.appendChild(a); }
+    if (actions.children.length) det.appendChild(actions);
+    if (l.note && l.statut !== 'Brouillon') det.appendChild(el('p', 'Note : ' + l.note, 'doux'));
+    det.appendChild(m);
+    carte.appendChild(det);
+    h.addEventListener('click', function () {
+      var ouvrir = det.classList.contains('hidden');
+      document.querySelectorAll('#ppListe .cmd-detail').forEach(function (x) { x.classList.add('hidden'); });
+      document.querySelectorAll('#ppListe .cmd-h').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); });
+      det.classList.toggle('hidden', !ouvrir); h.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+      PP.ouvert = ouvrir ? l.matricule : '';
+    });
+    return carte;
+  }
+  $('ppGo').addEventListener('click', function () { ppPreparer($('ppGo')); });
+  $('ppMois').addEventListener('change', function () { PP.ouvert = ''; msg($('mPaie'), ''); chargerPaie(); });
 
   function remplirBornes() {
     var l = $('bLieu'); if (!l.options.length) D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
