@@ -290,3 +290,11 @@ dl.fiche dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .liste-coches .coche { margin: 0; font-weight: 500; line-height: 1.3; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 2px solid var(--trait); border-radius: 10px; font-size: 16px; cursor: pointer; }
 .liste-coches .coche input { width: 22px; height: 22px; flex: none; padding: 0; margin: 0; accent-color: var(--bleu); }
 .liste-coches .coche:has(input:checked) { border-color: var(--bleu); background: #eef3fb; }
+
+/* Accueil : 4 chiffres sur une ligne, cliquables */
+.chiffres.liens.quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.chiffres.liens.quatre button { padding: 10px 8px; text-align: center; }
+.chiffres.liens.quatre button b { font-size: 28px; }
+.chiffres.liens.quatre button span { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .chiffres.liens.quatre button span { font-size: 12px; } .chiffres.liens.quatre { gap: 6px; } }
+.afaire .af-voir { justify-content: center; color: var(--orange); font-weight: 700; font-size: 15px; }

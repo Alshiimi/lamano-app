@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=19">
-<link rel="stylesheet" href="assets/app.css?v=19">
+<link rel="stylesheet" href="assets/icones.css?v=20">
+<link rel="stylesheet" href="assets/app.css?v=20">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -40,7 +40,7 @@
   <!-- ACCUEIL -->
   <section id="e-accueil" class="hidden">
     <h1 id="titreJour"></h1>
-    <div class="chiffres" id="chiffres" style="margin-bottom:18px"></div>
+    <div class="chiffres liens quatre" id="chiffres" style="margin-bottom:18px"></div>
     <h2>À faire</h2>
     <div class="afaire" id="aFaire"></div>
     <h2 style="margin-top:22px">Argent et commandes</h2>
@@ -344,7 +344,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=19"></script>
+<script src="assets/app.js?v=20"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1121,12 +1121,25 @@
     if (D.argent && D.argent.clients && D.argent.clients.nbLivree) items.push(['cash', D.argent.clients.nbLivree + ' commande(s) livrée(s) pas soldée(s) : ' + argent$(D.argent.clients.livree) + ' $ à encaisser', 'argent', 'clients']);
     if (D.argent && D.argent.pretes) items.push(['truck', D.argent.pretes + ' commande(s) prête(s) à livrer', 'atelier', 'commandes']);
     if (!items.length) { box.appendChild(el('p', 'Rien à faire pour le moment.', 'vide')).style.padding = '14px 16px'; }
-    items.forEach(function (it) {
+    // Les 3 premiers toujours visibles, le reste derrière « Voir les autres » (choix gardé pendant la session).
+    var MAX = 3, ouvert = sessionStorage.getItem('lamano_afaire') === '1';
+    items.forEach(function (it, k) {
       var b = el('button'); b.appendChild(LM.icone(it[0])); b.appendChild(el('span', it[1]));
       var f = LM.icone('chevron-right'); f.classList.add('fl'); b.appendChild(f);
       b.addEventListener('click', function () { aller(it[2], it[3]); });
+      if (k >= MAX) { b.classList.add('af-plus'); if (!ouvert) b.classList.add('hidden'); }
       box.appendChild(b);
     });
+    if (items.length > MAX) {
+      var t = el('button', '', 'af-voir'); t.type = 'button';
+      var maj = function () { t.textContent = ouvert ? 'Voir moins' : 'Voir les ' + (items.length - MAX) + ' autres'; };
+      maj();
+      t.addEventListener('click', function () {
+        ouvert = !ouvert; sessionStorage.setItem('lamano_afaire', ouvert ? '1' : '0');
+        box.querySelectorAll('.af-plus').forEach(function (x) { x.classList.toggle('hidden', !ouvert); }); maj();
+      });
+      box.appendChild(t);
+    }
     var p = $('pAccueil'); p.textContent = items.length; p.classList.toggle('hidden', !items.length);
   }
 
@@ -1226,9 +1239,13 @@
       t.appendChild(tr);
     });
     $('mpResume').textContent = nd ? ' · ' + nd + ' sans pointage aujourd\'hui' : '';
+    // 4 cases sur une ligne ; chacune ouvre l'écran qui la détaille.
     var c = $('chiffres'); c.innerHTML = '';
-    [['Présents', pres], ['Retards', ret], ['Absences déclarées', abs], ['Pas encore arrivés', nd]].forEach(function (x) {
-      var d = el('div'); d.appendChild(el('b', String(x[1]))); d.appendChild(el('span', x[0])); c.appendChild(d);
+    [['Présents', pres, 'presences'], ['Retards', ret, 'presences'], ['Absents', abs, 'absences'], ['Pas arrivés', nd, 'presences']].forEach(function (x) {
+      var b = el('button'); b.type = 'button'; b.appendChild(el('b', String(x[1]))); b.appendChild(el('span', x[0]));
+      if (x[0] === 'Retards' && x[1]) b.classList.add('alerte');
+      b.addEventListener('click', function () { aller('equipe', x[2]); });
+      c.appendChild(b);
     });
   }
 
