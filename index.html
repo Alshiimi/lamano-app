@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#faf6ef">
 <title>LaMano · Pointage</title>
 <link rel="icon" href="assets/icone.png">
@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=17">
-<link rel="stylesheet" href="assets/app.css?v=17">
+<link rel="stylesheet" href="assets/icones.css?v=18">
+<link rel="stylesheet" href="assets/app.css?v=18">
 </head>
 <body>
 <header class="tete"><div class="dans"><img class="logo" id="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui"></span></div></header>
@@ -65,7 +65,7 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=17"></script>
+<script src="assets/app.js?v=18"></script>
 <script>
 (function () {
   var $ = LM.$, CLE = 'lamano_appareil', FILE = 'lamano_file';
@@ -180,6 +180,7 @@
     LM.msg($('msgAction'), 'Recherche de votre position…', 'info');
     var envoyer = function () {
       LM.msg($('msgAction'), 'Envoi…', 'info');
+      d.envoiAppareil = Date.now(); // avec heureAppareil : le serveur calcule le temps écoulé, juste même si l'horloge du téléphone est fausse
       LM.api('terrainPointer', d).then(function (r) {
         boutons(true);
         if (r.reconnecter) { LM.garder(CLE, ''); charger(); return; }
@@ -206,7 +207,7 @@
     var f = []; try { f = JSON.parse(LM.lire(FILE) || '[]'); } catch (e) {}
     if (!f.length) return;
     LM.garder(FILE, '');
-    f.forEach(function (d) { LM.api('terrainPointer', d).catch(function (e) { if (!e.serveur) mettreEnFile(d); }); });
+    f.forEach(function (d) { d.envoiAppareil = Date.now(); LM.api('terrainPointer', d).catch(function (e) { if (!e.serveur) mettreEnFile(d); }); });
   }
 
   function resultat(ok, titre, texte) {

@@ -1,6 +1,6 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-11-30.3';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-01.1';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).

@@ -21,7 +21,10 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--sable); color: var(--nuit); font: 17px/1.5 var(--sans); }
+body { margin: 0; background: var(--sable); color: var(--nuit); font: 17px/1.5 var(--sans); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); }
+/* Écran d'accueil (app installée) : rien sous la barre d'état ni sous la barre système */
+.tete { padding-top: env(safe-area-inset-top); }
+.bandeau { position: sticky; top: 0; z-index: 4; background: var(--orange-pale); color: var(--orange); font-size: 14px; font-weight: 700; text-align: center; padding: 6px 12px; }
 img { display: block; max-width: 100%; }
 a { color: var(--bleu); }
 .hidden { display: none !important; }
@@ -142,7 +145,7 @@ table.histo .nom { position: sticky; left: 0; background: var(--papier); z-index
 }
 
 /* Direction : 5 espaces (barre en bas sur téléphone, colonne à gauche sur ordinateur) */
-body.dir { padding-bottom: 74px; }
+body.dir { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 .espaces { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--papier); border-top: 1px solid var(--trait); display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
 .espaces button { border: 0; background: none; color: var(--gris); font: 700 11px var(--sans); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; cursor: pointer; position: relative; }
 .espaces button i { font-size: 24px; }

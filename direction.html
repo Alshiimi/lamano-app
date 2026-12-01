@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf6ef">
 <title>LaMano · Direction</title>
 <link rel="icon" href="assets/icone.png">
@@ -11,11 +11,12 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=17">
-<link rel="stylesheet" href="assets/app.css?v=17">
+<link rel="stylesheet" href="assets/icones.css?v=18">
+<link rel="stylesheet" href="assets/app.css?v=18">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
+<div class="bandeau hidden" id="bandeau" role="status"></div>
 <nav class="espaces hidden" id="nav" aria-label="Espaces">
   <button data-e="accueil" class="on"><i class="ti ti-home" aria-hidden="true"></i>Accueil<span class="pastille hidden" id="pAccueil"></span></button>
   <button data-e="equipe"><i class="ti ti-users" aria-hidden="true"></i>Équipe</button>
@@ -228,7 +229,7 @@
         <button class="btn petit" id="bnOuvrir"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</button>
       </div>
       <div class="carte hidden" id="bnCarte">
-        <div class="bon-tete"><h2>Nouveau bon</h2><button class="lien" id="bnFermer">Fermer</button></div>
+        <div class="bon-tete"><h2 id="bnTitre">Nouveau bon</h2><button class="lien" id="bnFermer">Fermer</button></div>
         <div id="bnForm">
           <div class="grille">
             <div><span class="etiquette">Registre</span><div class="choix" id="bnReg"><button class="p" data-v="Caisse">Caisse</button><button class="p" data-v="Banque">Banque</button></div></div>
@@ -242,7 +243,7 @@
           </div>
           <div id="bnBlocCmd" class="hidden"><label for="bnCmd">Commande</label><select id="bnCmd"></select></div>
           <label for="bnMontant">Montant</label>
-          <div class="montant"><input id="bnMontant" inputmode="decimal" placeholder="0" autocomplete="off"><div class="choix" id="bnDev"><button class="p on" data-v="USD">$</button><button class="p" data-v="CDF">FC</button></div></div>
+          <div class="montant"><input id="bnMontant" inputmode="decimal" placeholder="0" autocomplete="off"><div class="choix" id="bnDev"><button class="p" data-v="USD">$</button><button class="p" data-v="CDF">FC</button></div></div>
           <p class="doux hidden" id="bnAideDev"></p>
           <div id="bnBlocChange" class="hidden"><label for="bnChange">Monnaie rendue en francs <span class="doux">(facultatif)</span></label><input id="bnChange" inputmode="numeric" placeholder="25 000" autocomplete="off"></div>
           <div class="grille">
@@ -255,7 +256,7 @@
         </div>
         <div id="bnFait" class="hidden bon-fait" role="status">
           <i class="ti ti-circle-check" aria-hidden="true"></i>
-          <span>Bon enregistré</span>
+          <span id="bnFaitTitre">Bon enregistré</span>
           <b class="bon-num" id="bnFaitNum"></b>
           <p>Écris ce numéro sur le bon papier.</p>
           <p class="msg info" id="bnFaitNote"></p>
@@ -302,6 +303,7 @@
             <div><label for="peSal">Salaire de base ($)</label><input id="peSal" inputmode="decimal" placeholder="400" autocomplete="off"></div>
             <div><label for="peTel">Téléphone</label><input id="peTel" inputmode="tel" placeholder="+243 …" autocomplete="off"></div>
             <div><label for="peEntree">Date d'entrée</label><input id="peEntree" placeholder="2026-12" autocomplete="off"></div>
+            <div><label for="peNaiss">Date de naissance</label><input type="date" id="peNaiss"></div>
             <div><label for="peRole">Rôle dans l'app</label><select id="peRole"><option value="OUVRIER">Ouvrier (pointe avec son téléphone)</option><option value="RESPONSABLE_SITE">Responsable de site</option></select></div>
           </div>
           <datalist id="pePostes"></datalist>
@@ -342,7 +344,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=17"></script>
+<script src="assets/app.js?v=18"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -356,6 +358,39 @@
     var args = Array.prototype.slice.call(arguments, 1), ok = args.pop(), ko = args.pop();
     LM.api.apply(null, [nom, LM.lire(CLE)].concat(args)).then(ok, function (e) { ko(LM.erreurTexte(e)); });
   }
+
+  /* RAPIDITÉ : la dernière réponse connue s'affiche tout de suite, la réponse fraîche la remplace dès qu'elle arrive.
+     Gardé sur ce téléphone seulement (localStorage), par compte. */
+  function cleCache(k) { return 'lamano_c1_' + LM.lire(CLE).slice(-8) + '_' + k; }
+  function cacheLire(k) { try { return JSON.parse(localStorage.getItem(cleCache(k)) || 'null'); } catch (e) { return null; } }
+  function cacheGarder(k, v) { try { localStorage.setItem(cleCache(k), JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
+  function heureDe(ms) { return new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+  function bandeau(t) { $('bandeau').textContent = t || ''; $('bandeau').classList.toggle('hidden', !t); }
+  // appelVite(cleCache, 'fonction', args..., siErreur, siOk) : siOk(donnée, ancienne) est appelé 1 ou 2 fois.
+  function appelVite(k, nom) {
+    var args = Array.prototype.slice.call(arguments, 2), ok = args.pop(), ko = args.pop(), c = cacheLire(k);
+    if (c) ok(c.v, true);
+    appel.apply(null, [nom].concat(args, [function (e) {
+      if (c) bandeau('Pas de réseau : données de ' + heureDe(c.t) + '. Réessaie plus tard.'); else ko(e);
+    }, function (r) { cacheGarder(k, r); ok(r, false); }]));
+  }
+  function aujourdhuiKin() { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Kinshasa' }); } catch (e) { return ''; } }
+  function hasard() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  // Android, app ajoutée à l'écran d'accueil : la barre du bas pouvait passer sous la barre système. On la recale
+  // sur la zone vraiment visible, et on la cache pendant que le clavier est ouvert.
+  (function () {
+    var vv = window.visualViewport, nav = $('nav');
+    if (!vv) return;
+    function caler() {
+      var clavier = vv.height < window.innerHeight * 0.72 && document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+      var trop = window.innerHeight - (vv.height + vv.offsetTop);
+      nav.style.transform = !clavier && trop > 1 ? 'translateY(' + (-trop) + 'px)' : '';
+      nav.style.visibility = clavier && window.innerWidth < 900 ? 'hidden' : '';
+    }
+    vv.addEventListener('resize', caler); vv.addEventListener('scroll', caler); window.addEventListener('focusin', caler); window.addEventListener('focusout', function () { setTimeout(caler, 300); });
+    caler();
+  })();
 
   /* Navigation : espace (barre du bas) + sous-onglet. Adresse : #espace/sous */
   function aller(espace, sous) {
@@ -385,13 +420,23 @@
     bar.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { aller(bar.dataset.espace, b.dataset.s); }); });
   });
 
+  var argentDemande = false;
   function charger(apres) {
     if (!LM.lire(CLE)) { $('chargement').classList.add('hidden'); $('connexion').classList.remove('hidden'); return; }
+    // Ouverture de l'app : la dernière situation du jour s'affiche tout de suite, la fraîche suit.
+    var c = !apres && !D ? cacheLire('init') : null;
+    if (c && c.v && c.v.jour && c.v.jour.date === aujourdhuiKin()) { appliquerInit(c.v, false, false); bandeau('Mise à jour…'); } else c = null;
     appel('dirInit', '', function (e) {
+      if (c) { bandeau('Pas de réseau : situation de ' + heureDe(c.t) + '. Réessaie plus tard.'); return; }
       $('chargement').classList.add('hidden');
       if (e.indexOf('non reconnu') >= 0) { LM.garder(CLE, ''); $('connexion').classList.remove('hidden'); return; }
       $('erreur').classList.remove('hidden'); $('erreur').textContent = e;
     }, function (d) {
+      cacheGarder('init', d); bandeau('');
+      appliquerInit(d, !!apres || !!c, !!apres);
+    });
+  }
+  function appliquerInit(d, sansNavigation, argent) {
       $('connexion').classList.add('hidden'); $('nav').classList.remove('hidden');
       D = d; $('chargement').classList.add('hidden');
       $('qui').textContent = d.user.nom;
@@ -399,9 +444,9 @@
       $('compteSites').textContent = 'Accès : ' + d.user.sites.join(', ') + '. Site affiché : ' + d.site + '.';
       $('versionScript').textContent = d.versionScript || 'ancienne version (à redéployer)';
       if (d.user.carte) { $('maCarte').href = 'contact/#' + d.user.carte; $('maCarte').classList.remove('hidden'); }
-      remplirJour(); remplirAccueil(); chargerAccueilArgent(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
-      if (!apres) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
-    });
+      remplirJour(); remplirAccueil(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
+      if (!argentDemande || argent) { argentDemande = true; chargerAccueilArgent(); }
+      if (!sansNavigation) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
   }
 
 
@@ -420,7 +465,28 @@
     mois = mois || $('caMois').value || moisCourant();
     caCharge = caReg + '|' + mois;
     $('caListe').innerHTML = ''; $('caListe').appendChild(el('p', 'Chargement…', 'vide'));
-    appel('dirCaisse', D.site, caReg, mois, function (e) { msg($('mCaisse'), e, 'err'); $('caListe').innerHTML = ''; }, function (r) { afficherCaisse(r, mois); });
+    appelVite('caisse_' + D.site + '_' + caReg + '_' + mois, 'dirCaisse', D.site, caReg, mois, function (e) { msg($('mCaisse'), e, 'err'); $('caListe').innerHTML = ''; }, function (r, ancien) { afficherCaisse(r, mois); if (!ancien) bandeau(''); });
+  }
+  // Après un enregistrement : relevé renvoyé par le serveur, gardé comme dernière réponse connue.
+  function caisseFraiche(r, mois) { cacheGarder('caisse_' + D.site + '_' + r.registre + '_' + mois, r); afficherCaisse(r, mois); }
+  function cibleDe(l, registre) { return { registre: registre, ligne: l.ligne, date: l.date, piece: l.piece, designation: l.designation, entree: l.entree, sortie: l.sortie, entreeCdf: l.entreeCdf, sortieCdf: l.sortieCdf, stock: l.stock }; }
+  function annulerLigne(l, registre, bouton) {
+    var m = window.prompt('Annuler ' + (l.piece || 'cette ligne') + ' (' + (l.designation || l.cat) + ').\nLa ligne sera retirée du registre, avec une trace dans « Annulations ».\n\nPourquoi ?');
+    if (m === null) return;
+    if (m.trim().length < 3) { msg($('mCaisse'), 'Annulation non faite : indique la raison (3 lettres minimum).', 'err'); return; }
+    bouton.disabled = true; msg($('mCaisse'), 'Annulation en cours…', 'info');
+    appel('dirBonAnnuler', D.site, cibleDe(l, registre), m.trim(), hasard(), function (e) { bouton.disabled = false; msg($('mCaisse'), e, 'err'); }, function (r) {
+      if (r.caisse) caisseFraiche(r.caisse, l.date.slice(0, 7)); else chargerCaisse(l.date.slice(0, 7));
+      msg($('mCaisse'), (l.piece || 'La ligne') + ' est annulée. Une copie est gardée dans l\'onglet « Annulations ».', 'ok');
+    });
+  }
+  function corrigerLigne(l, registre) {
+    var sens = (l.sortie || l.sortieCdf) ? 'Sortie' : 'Entrée';
+    var usd = sens === 'Sortie' ? l.sortie : l.entree;
+    var pref = { registre: registre, sens: sens, categorie: l.cat, commande: l.projet, tiers: l.tiers, designation: l.designation, date: l.date,
+      devise: usd ? 'USD' : 'CDF', montant: String(usd || (sens === 'Sortie' ? l.sortieCdf : l.entreeCdf) || ''),
+      change: sens === 'Sortie' && usd && l.entreeCdf ? String(l.entreeCdf) : '', corr: cibleDe(l, registre) };
+    bnOuvrir(pref);
   }
   function afficherCaisse(r, mois) {
       caCharge = r.registre + '|' + mois;
@@ -448,7 +514,8 @@
           var t = el('div', new Date(l.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }), 'doux');
           t.style.cssText = 'padding:10px 0 2px;font-weight:700;text-transform:none'; box.appendChild(t);
         }
-        var it = el('div'); it.style.cssText = 'display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--trait)';
+        var bloc = el('div'); bloc.style.cssText = 'border-bottom:1px solid var(--trait)';
+        var it = el('div'); it.style.cssText = 'display:flex;gap:10px;padding:9px 0';
         var g = el('div'); g.style.cssText = 'flex:1;min-width:0';
         g.appendChild(el('div', (l.tiers || l.cat) + (l.designation ? ' · ' + l.designation : '')));
         g.appendChild(el('div', [l.piece, l.cat, l.projet].filter(Boolean).join(' · '), 'doux'));
@@ -462,7 +529,20 @@
           if (l.sortieCdf) dr.appendChild(el('div', '−' + argent$(l.sortieCdf) + ' FC', 'c-rouge'));
           if (l.stock) dr.appendChild(el('div', 'Stock ' + argent$(l.stock) + ' $', 'doux'));
         }
-        it.appendChild(dr); box.appendChild(it);
+        it.appendChild(dr); bloc.appendChild(it);
+        if (l.annulable && !l.masque) {
+          // Toucher la ligne : Corriger / Annuler
+          it.style.cursor = 'pointer'; it.setAttribute('role', 'button'); it.tabIndex = 0;
+          var act = el('div', '', 'barre hidden'); act.style.cssText = 'padding:0 0 10px';
+          if (l.corrigeable) { var bc = el('button', 'Corriger', 'btn clair petit'); bc.addEventListener('click', function () { corrigerLigne(l, r.registre); }); act.appendChild(bc); }
+          var ba = el('button', 'Annuler la ligne', 'btn clair petit'); ba.style.color = 'var(--rouge)';
+          ba.addEventListener('click', function () { annulerLigne(l, r.registre, ba); }); act.appendChild(ba);
+          if (!l.corrigeable) act.appendChild(el('span', l.stock || /Stock/.test(l.cat) ? 'Ligne de stock : annuler puis ressaisir.' : (/Virement/.test(l.cat) ? 'Virement : annuler puis ressaisir (les deux registres sont corrigés).' : 'Annuler puis ressaisir.'), 'doux'));
+          var basculer = function () { act.classList.toggle('hidden'); };
+          it.addEventListener('click', basculer); it.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') basculer(); });
+          bloc.appendChild(act);
+        }
+        box.appendChild(bloc);
       });
   }
   document.querySelectorAll('#regChoix button').forEach(function (b) {
@@ -493,7 +573,7 @@
   function cmDate(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: d.slice(0, 4) === D.jour.date.slice(0, 4) ? undefined : 'numeric' }) : ''; }
   function chargerCommandes() {
     if (!CM.data) { $('cmListe').innerHTML = ''; $('cmListe').appendChild(el('p', 'Chargement…', 'vide')); }
-    appel('dirCommandes', D.site, function (e) { msg($('mCmd'), e, 'err'); }, function (r) {
+    appelVite('cmd_' + D.site, 'dirCommandes', D.site, function (e) { msg($('mCmd'), e, 'err'); }, function (r) {
       msg($('mCmd'), ''); CM.data = r;
       var dl = $('cmEmpl'); dl.innerHTML = ''; r.emplacements.forEach(function (x) { dl.appendChild(new Option(x)); });
       afficherCommandes();
@@ -634,7 +714,7 @@
     h.appendChild(tags); carte.appendChild(h);
     var det = el('div', '', 'cmd-detail' + (PE.ouvert === p.matricule ? '' : ' hidden'));
     var dl = el('dl', '', 'fiche');
-    [['Contrat', p.contrat], ['Salaire de base', salaireTxt(p.salaire)], ['Téléphone', p.telephone], ['Entrée', p.entree], ['Code carte', p.carte || 'aucun'],
+    [['Contrat', p.contrat], ['Salaire de base', salaireTxt(p.salaire)], ['Téléphone', p.telephone], ['Entrée', p.entree], ['Naissance', p.naissance ? p.naissance.split('-').reverse().join('/') : ''], ['Code carte', p.carte || 'aucun'],
      ['Téléphone de pointage', p.telephoneApp ? 'enregistré' + (p.telephoneLe ? ' le ' + p.telephoneLe : '') : 'pas encore connecté'],
      ['Codes faux', p.essais ? p.essais + ' sur 5' : '0']].forEach(function (x) { if (!x[1]) return; dl.appendChild(el('dt', x[0])); dl.appendChild(el('dd', x[1])); });
     det.appendChild(dl);
@@ -687,7 +767,7 @@
   }
   $('peRech').addEventListener('input', afficherPersonnel);
   $('peAjout').addEventListener('click', function () {
-    ['peNom', 'pePoste', 'peSal', 'peTel', 'peEntree'].forEach(function (i) { $(i).value = ''; });
+    ['peNom', 'pePoste', 'peSal', 'peTel', 'peEntree', 'peNaiss'].forEach(function (i) { $(i).value = ''; });
     $('peChamps').classList.remove('hidden'); var f = document.getElementById('peFait'); if (f) f.remove();
     msg($('mPeForm'), ''); $('peForm').classList.remove('hidden'); $('peGo').disabled = true; $('peNom').focus();
   });
@@ -695,7 +775,7 @@
   $('peNom').addEventListener('input', function () { $('peGo').disabled = $('peNom').value.trim().length < 3; });
   $('peGo').addEventListener('click', function () {
     $('peGo').disabled = true; msg($('mPeForm'), 'Ajout…', 'info');
-    var d = { nom: $('peNom').value, poste: $('pePoste').value, contrat: $('peContrat').value, salaire: $('peSal').value, telephone: $('peTel').value, entree: $('peEntree').value, role: $('peRole').value };
+    var d = { nom: $('peNom').value, poste: $('pePoste').value, contrat: $('peContrat').value, salaire: $('peSal').value, telephone: $('peTel').value, entree: $('peEntree').value, naissance: $('peNaiss').value, role: $('peRole').value };
     appel('dirPersonnelAjouter', D.site, d, function (e) { $('peGo').disabled = false; msg($('mPeForm'), e, 'err'); }, function (r) {
       msg($('mPeForm'), '');
       $('peChamps').classList.add('hidden');
@@ -786,7 +866,7 @@
   /* ARGENT : paiements clients (commandes confirmées pas encore soldées) */
   var GROUPES_CL = { livree: 'Livrées, pas soldées', prete: 'Prêtes à livrer', cours: 'En fabrication' };
   function chargerClients() {
-    appel('dirClients', D.site, function (e) { msg($('mClients'), e, 'err'); $('clListe').innerHTML = ''; }, function (r) {
+    appelVite('cl_' + D.site, 'dirClients', D.site, function (e) { msg($('mClients'), e, 'err'); $('clListe').innerHTML = ''; }, function (r) {
       msg($('mClients'), '');
       var c = $('clReleve'); c.innerHTML = '';
       var haut = el('div', '', 'releve-haut');
@@ -861,7 +941,7 @@
 
   /* ACCUEIL : chiffres argent et commandes (chargés après l'écran du jour) */
   function chargerAccueilArgent() {
-    appel('dirAccueil', D.site, function () { $('chArgent').innerHTML = ''; $('chArgent').appendChild(el('p', 'Chiffres indisponibles pour le moment.', 'vide')); }, function (r) {
+    appelVite('accueil_' + D.site, 'dirAccueil', D.site, function () { $('chArgent').innerHTML = ''; $('chArgent').appendChild(el('p', 'Chiffres indisponibles pour le moment.', 'vide')); }, function (r) {
       D.argent = r;
       var c = $('chArgent'); c.innerHTML = '';
       function tuile(val, lib, sous, espace, s, cls) {
@@ -879,14 +959,14 @@
   }
 
   /* ARGENT : saisie d'un bon (transmis au script Comptabilité, qui numérote, écrit et prévient Telegram) */
-  var BN = { prep: null, reg: '', sens: '', dev: 'USD', envoi: false };
+  var BN = { prep: null, reg: '', sens: '', dev: '', devAuto: false, envoi: false, cle: '', corr: null, pref: null };
   function bnChoix(id, v) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); }); }
   function bnTypeNum() { return BN.reg === 'Banque' ? 'TB' : (BN.sens === 'Entrée' ? 'BE' : (BN.sens === 'Sortie' ? 'BS' : '')); }
   function bnNombre(s, entier) { s = String(s || '').trim(); s = entier ? s.replace(/[^\d]/g, '') : s.replace(/[\s\u202f$]/g, '').replace(',', '.'); return s === '' ? NaN : Number(s); }
   function bnMaj() {
     var p = BN.prep, cat = $('bnCat').value;
     var t = bnTypeNum();
-    $('bnNumAff').textContent = !p ? '…' : (t ? p.prochains[t] : 'Choisis le mouvement');
+    $('bnNumAff').textContent = BN.corr ? (BN.corr.piece || 'numéro d\'origine') : (!p ? '…' : (t ? p.prochains[t] : 'Choisis le mouvement'));
     // Catégories selon le mouvement
     var liste = !p || !BN.sens ? [] : (BN.sens === 'Entrée' ? p.entrees : p.sorties);
     var sel = $('bnCat');
@@ -899,6 +979,8 @@
     }
     // Commande pour les acomptes et soldes clients
     var cmds = !p ? [] : (cat === 'Acomptes clients' ? p.commandesAcompte : (cat === 'Solde client (livraison)' ? p.commandesSolde : null));
+    // Correction ou bon venu d'une commande : la commande d'origine reste proposée même si elle n'est plus « ouverte ».
+    if (cmds && BN.pref && BN.pref.commande && cat === BN.pref.categorie && cmds.indexOf(BN.pref.commande) < 0) cmds = cmds.concat([BN.pref.commande]);
     $('bnBlocCmd').classList.toggle('hidden', !cmds);
     var sc = $('bnCmd');
     if (cmds && sc.dataset.pour !== cat) {
@@ -910,7 +992,8 @@
     // Francs : Caisse seulement, et pas pour les catégories en dollars
     var usdSeul = p && p.usdSeulement.indexOf(cat) >= 0;
     var fcPossible = BN.reg === 'Caisse' && !usdSeul;
-    if (!fcPossible) BN.dev = 'USD';
+    // Pas de devise par défaut : il faut toucher $ ou FC. Seule exception : quand le franc est impossible.
+    if (!fcPossible && BN.reg) { BN.dev = 'USD'; BN.devAuto = true; } else if (BN.devAuto) { BN.dev = ''; BN.devAuto = false; }
     bnChoix('bnDev', BN.dev);
     $('bnDev').querySelector('[data-v="CDF"]').disabled = !fcPossible;
     $('bnAideDev').classList.toggle('hidden', fcPossible || !BN.reg);
@@ -920,32 +1003,54 @@
     if (!change) $('bnChange').value = '';
     // Bouton : rappelle ce qui va être enregistré
     var m = bnNombre($('bnMontant').value, BN.dev === 'CDF');
-    var pret = p && BN.reg && BN.sens && cat && m >= 1 && $('bnDes').value.trim() && (!cmds || $('bnCmd').value) && !BN.envoi;
+    var pret = p && BN.reg && BN.sens && cat && BN.dev && m >= 1 && $('bnDes').value.trim() && (!cmds || $('bnCmd').value) && !BN.envoi;
     $('bnGo').disabled = !pret;
-    $('bnGoTxt').textContent = BN.envoi ? 'Enregistrement…' : (BN.sens && m >= 1 ? 'Enregistrer ' + (BN.sens === 'Entrée' ? 'l\'entrée' : 'la sortie') + ' de ' + argent$(m) + (BN.dev === 'CDF' ? ' FC' : ' $') : 'Enregistrer le bon');
+    var verbe = BN.corr ? 'Remplacer par ' : 'Enregistrer ';
+    $('bnGoTxt').textContent = BN.envoi ? 'Enregistrement…' : (!BN.dev && m >= 1 ? 'Choisis la devise : $ ou FC' : (BN.sens && m >= 1 ? verbe + (BN.sens === 'Entrée' ? 'l\'entrée' : 'la sortie') + ' de ' + argent$(m) + (BN.dev === 'CDF' ? ' FC' : ' $') : (BN.corr ? 'Enregistrer la correction' : 'Enregistrer le bon')));
   }
   function bnOuvrir(pref) {
     pref = pref && pref.sens ? pref : null;
-    BN.prep = null; BN.reg = pref ? pref.registre : caReg; BN.sens = pref ? pref.sens : ''; BN.dev = 'USD'; BN.envoi = false;
+    BN.prep = null; BN.reg = pref ? pref.registre : caReg; BN.sens = pref ? pref.sens : ''; BN.envoi = false;
+    BN.dev = pref && pref.devise ? pref.devise : ''; BN.devAuto = false;
+    BN.cle = hasard(); BN.corr = pref && pref.corr ? pref.corr : null; BN.pref = pref; BN.prefFait = false;
     ['bnNum', 'bnMontant', 'bnChange', 'bnTiers', 'bnDes'].forEach(function (i) { $(i).value = ''; });
-    $('bnBlocNum').classList.add('hidden'); $('bnNumAutre').classList.remove('hidden');
+    $('bnBlocNum').classList.add('hidden'); $('bnNumAutre').classList.toggle('hidden', !!BN.corr);
+    $('bnTitre').textContent = BN.corr ? 'Corriger ' + (BN.corr.piece || 'la ligne') : 'Nouveau bon';
     $('bnCat').dataset.pour = ''; $('bnCmd').dataset.pour = '';
-    $('bnDate').value = D.jour.date; $('bnDate').max = D.jour.date;
+    $('bnDate').value = pref && pref.date ? pref.date : D.jour.date; $('bnDate').max = D.jour.date;
     bnChoix('bnReg', BN.reg); bnChoix('bnSens', BN.sens);
     $('bnForm').classList.remove('hidden'); $('bnFait').classList.add('hidden'); $('bnCarte').classList.remove('hidden');
-    msg($('mBon'), 'Préparation du bon…', 'info');
+    $('bnSecours').classList.add('hidden');
+    // Listes et prochains numéros du dernier chargement : le formulaire est utilisable tout de suite.
+    // Le numéro est de toute façon revérifié par la comptabilité au moment d'enregistrer.
+    var c = cacheLire('bonprep_' + D.site);
+    if (c) { BN.prep = c.v; msg($('mBon'), BN.corr ? 'La ligne d\'origine sera remplacée par celle-ci.' : '', 'info'); bnAppliquerPref(); }
+    else msg($('mBon'), 'Préparation du bon…', 'info');
     bnMaj();
     $('bnCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('bnSecours').classList.add('hidden');
-    appel('dirBonPrep', D.site, function (e) { msg($('mBon'), e, 'err'); $('bnSecours').classList.remove('hidden'); }, function (r) {
-      BN.prep = r; msg($('mBon'), ''); bnMaj();
-      if (pref) { // venu d'une commande : catégorie, commande et textes déjà remplis
-        $('bnCat').value = pref.categorie; bnMaj();
-        $('bnCmd').value = pref.commande; $('bnTiers').value = pref.tiers || ''; $('bnDes').value = pref.designation || ''; $('bnMontant').value = pref.montant || '';
-        bnMaj();
-        if (!$('bnCmd').value) msg($('mBon'), 'Cette commande n\'est pas dans la liste du formulaire : choisis-la ou vérifie la catégorie.', 'info');
-      }
+    appel('dirBonPrep', D.site, function (e) { if (!BN.prep) { msg($('mBon'), e, 'err'); $('bnSecours').classList.remove('hidden'); } }, function (r) {
+      cacheGarder('bonprep_' + D.site, r);
+      BN.prep = r; if (!c) msg($('mBon'), BN.corr ? 'La ligne d\'origine sera remplacée par celle-ci.' : '', 'info');
+      $('bnCat').dataset.pour = ''; $('bnCmd').dataset.pour = ''; // listes fraîches
+      bnMaj(); bnAppliquerPref();
     });
+  }
+  // Pré-remplissage (venu d'une commande ou d'une correction), une seule fois, dès que les listes sont là.
+  function bnAppliquerPref() {
+    var pref = BN.pref;
+    if (!pref || BN.prefFait || !BN.prep) { bnMaj(); return; }
+    BN.prefFait = true;
+    bnMaj(); $('bnCat').value = pref.categorie; bnMaj();
+    if (pref.commande) $('bnCmd').value = pref.commande;
+    $('bnTiers').value = pref.tiers || ''; $('bnDes').value = pref.designation || ''; $('bnMontant').value = pref.montant || ''; $('bnChange').value = pref.change || '';
+    bnMaj();
+    if (!$('bnCat').value) msg($('mBon'), 'Catégorie « ' + pref.categorie + ' » pas proposée pour ce mouvement : choisis-en une.', 'info');
+    else if (!$('bnBlocCmd').classList.contains('hidden') && !$('bnCmd').value) msg($('mBon'), 'Cette commande n\'est pas dans la liste du formulaire : choisis-la ou vérifie la catégorie.', 'info');
+  }
+  // Prochain numéro mis à jour sur le téléphone après un enregistrement (sans attendre le serveur).
+  function bnNumeroSuivant(num) {
+    var m = String(num || '').match(/^(.*?)(\d+)\s*$/); if (!m) return '';
+    return m[1] + ('00' + (Number(m[2]) + 1)).slice(-Math.max(3, m[2].length));
   }
   $('bnOuvrir').addEventListener('click', function () { bnOuvrir(); });
   $('bnEncore').addEventListener('click', function () { bnOuvrir(); });
@@ -953,7 +1058,7 @@
   $('bnNumAutre').addEventListener('click', function () { $('bnBlocNum').classList.remove('hidden'); $('bnNumAutre').classList.add('hidden'); $('bnNum').focus(); });
   [['bnReg', 'reg'], ['bnSens', 'sens'], ['bnDev', 'dev']].forEach(function (x) {
     document.querySelectorAll('#' + x[0] + ' button').forEach(function (b) {
-      b.addEventListener('click', function () { BN[x[1]] = b.dataset.v; bnChoix(x[0], b.dataset.v); bnMaj(); });
+      b.addEventListener('click', function () { BN[x[1]] = b.dataset.v; if (x[1] === 'dev') BN.devAuto = false; bnChoix(x[0], b.dataset.v); bnMaj(); });
     });
   });
   ['bnCat', 'bnCmd', 'bnMontant', 'bnDes', 'bnDate'].forEach(function (i) { $(i).addEventListener('input', bnMaj); $(i).addEventListener('change', bnMaj); });
@@ -961,23 +1066,34 @@
     if ($('bnGo').disabled) return;
     var t = bnTypeNum(), autre = $('bnNum').value.trim();
     var bon = {
-      registre: BN.reg, sens: BN.sens, date: $('bnDate').value, piece: autre || BN.prep.prochains[t], categorie: $('bnCat').value,
+      registre: BN.reg, sens: BN.sens, date: $('bnDate').value, piece: BN.corr ? BN.corr.piece : (autre || BN.prep.prochains[t]), categorie: $('bnCat').value,
       commande: $('bnBlocCmd').classList.contains('hidden') ? '' : $('bnCmd').value, tiers: $('bnTiers').value.trim(),
-      designation: $('bnDes').value.trim(), montant: $('bnMontant').value.trim(), devise: BN.dev, change: $('bnChange').value.trim()
+      designation: $('bnDes').value.trim(), montant: $('bnMontant').value.trim(), devise: BN.dev, change: $('bnChange').value.trim(),
+      cle: BN.cle // même clé si on réessaie après une coupure : la comptabilité n'enregistre pas deux fois
     };
-    BN.envoi = true; bnMaj(); msg($('mBon'), 'Enregistrement dans la comptabilité, quelques secondes…', 'info');
-    appel('dirBonEnregistrer', D.site, bon, function (e) { BN.envoi = false; bnMaj(); msg($('mBon'), e, 'err'); }, function (r) {
+    var corr = BN.corr;
+    BN.envoi = true; bnMaj(); msg($('mBon'), corr ? 'Correction en cours, quelques secondes…' : 'Enregistrement dans la comptabilité, quelques secondes…', 'info');
+    var surErreur = function (e) { BN.envoi = false; bnMaj(); msg($('mBon'), e + (/réseau|connexion/i.test(e) ? ' Tu peux réessayer : le bon ne sera pas enregistré deux fois.' : ''), 'err'); };
+    var surOk = function (r) {
       BN.envoi = false; msg($('mBon'), '');
+      $('bnFaitTitre').textContent = corr ? 'Bon corrigé' : (r.dejaEnregistre ? 'Bon déjà enregistré' : 'Bon enregistré');
       $('bnFaitNum').textContent = r.numero;
+      // Prochain numéro gardé sur le téléphone : le bon suivant s'ouvre sans attendre.
+      if (!corr && BN.prep && BN.prep.prochains[t] !== undefined && /^(B\.E|B\.S|T\.B)/.test(r.numero) && r.numero.slice(0, 4) === String(BN.prep.prochains[t]).slice(0, 4)) {
+        BN.prep.prochains[t] = bnNumeroSuivant(r.numero); cacheGarder('bonprep_' + D.site, BN.prep);
+      }
       var notes = [];
-      if (r.note) notes.push('Numéro changé : « ' + (autre || BN.prep.prochains[t]) + ' » était déjà pris ou ne correspondait pas au type de bon.');
+      if (r.dejaEnregistre) notes.push('Ce bon était déjà arrivé dans la comptabilité (réseau coupé au retour). Il n\'a pas été enregistré deux fois.');
+      if (r.note) notes.push('Numéro changé : « ' + bon.piece + ' » était déjà pris ou ne correspondait pas au type de bon.');
       if (r.reste !== null && r.reste !== undefined) notes.push(r.reste > 0 ? 'Reste à payer sur ' + bon.commande + ' : ' + argent$(r.reste) + ' $.' : bon.commande + ' est payée en entier.');
       $('bnFaitNote').textContent = notes.join(' ');
       $('bnFaitNote').classList.toggle('hidden', !notes.length);
       $('bnForm').classList.add('hidden'); $('bnFait').classList.remove('hidden');
       if (caReg !== bon.registre) { caReg = bon.registre; document.querySelectorAll('#regChoix button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === caReg); }); }
-      if (r.caisse) afficherCaisse(r.caisse, bon.date.slice(0, 7)); else chargerCaisse(bon.date.slice(0, 7));
-    });
+      if (r.caisse) caisseFraiche(r.caisse, bon.date.slice(0, 7)); else chargerCaisse(bon.date.slice(0, 7));
+    };
+    if (corr) appel('dirBonModifier', D.site, corr, bon, surErreur, surOk);
+    else appel('dirBonEnregistrer', D.site, bon, surErreur, surOk);
   });
 
   /* ACCUEIL : chiffres + liste « À faire » */
@@ -993,6 +1109,10 @@
     if (j.ouvre && maintenant > '07:30' && pasArrives.length) items.push(['user-question', pasArrives.length + ' pas encore arrivé(s) : ' + pasArrives.map(function (g) { return g.nom.split(' ')[0]; }).join(', '), 'equipe', 'presences']);
     D.absences.filter(function (a) { return a.type === 'Maladie' && a.certificat !== 'Oui'; }).forEach(function (a) {
       items.push(['file-certificate', 'Certificat médical attendu : ' + a.nom, 'equipe', 'absences']);
+    });
+    (D.anniversaires || []).forEach(function (a) {
+      var prenom = a.nom.split(' ')[0];
+      items.push(['cake', a.dans === 0 ? 'Anniversaire aujourd\'hui : ' + a.nom : (a.dans === 1 ? 'Anniversaire de ' + prenom + ' demain' : 'Anniversaire de ' + prenom + ' dans ' + a.dans + ' jours (' + a.date.slice(8) + '/' + a.date.slice(5, 7) + ')'), 'reglages', 'personnel']);
     });
     var jourMois = Number(j.date.slice(8));
     if (jourMois <= 5) {
