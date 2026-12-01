@@ -1,6 +1,6 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-02.3';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-02.4';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
@@ -189,7 +189,7 @@
     return {
       valeur: function () {
         var c = {}, manque = false;
-        lignes.forEach(function (l) { var v = l.sels.map(function (s) { return s.value; }).filter(Boolean); if (!v.length) manque = true; c[l.demi] = v; });
+        lignes.forEach(function (l) { var v = l.sels.map(function (s) { return s.value; }).filter(Boolean); if (!v.length) manque = true; c[l.demi] = v.join(' + '); }); // texte « A + B » : compris aussi par un ancien script
         return manque ? null : { confirm: c, hsProjet: hsSel ? hsSel.value : '' };
       }
     };
