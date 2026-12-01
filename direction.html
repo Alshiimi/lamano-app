@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=18">
-<link rel="stylesheet" href="assets/app.css?v=18">
+<link rel="stylesheet" href="assets/icones.css?v=19">
+<link rel="stylesheet" href="assets/app.css?v=19">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -344,7 +344,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=18"></script>
+<script src="assets/app.js?v=19"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1110,9 +1110,8 @@
     D.absences.filter(function (a) { return a.type === 'Maladie' && a.certificat !== 'Oui'; }).forEach(function (a) {
       items.push(['file-certificate', 'Certificat médical attendu : ' + a.nom, 'equipe', 'absences']);
     });
-    (D.anniversaires || []).forEach(function (a) {
-      var prenom = a.nom.split(' ')[0];
-      items.push(['cake', a.dans === 0 ? 'Anniversaire aujourd\'hui : ' + a.nom : (a.dans === 1 ? 'Anniversaire de ' + prenom + ' demain' : 'Anniversaire de ' + prenom + ' dans ' + a.dans + ' jours (' + a.date.slice(8) + '/' + a.date.slice(5, 7) + ')'), 'reglages', 'personnel']);
+    (D.anniversaires || []).filter(function (a) { return a.dans === 0; }).forEach(function (a) {
+      items.push(['cake', 'Anniversaire aujourd\'hui : ' + a.nom, 'reglages', 'personnel']);
     });
     var jourMois = Number(j.date.slice(8));
     if (jourMois <= 5) {
