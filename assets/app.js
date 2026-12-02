@@ -1,6 +1,6 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-02.6';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-03.1';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
@@ -155,6 +155,9 @@
   // o = { plan: [{ demi, prevu }], projets: [{ valeur, groupe }], fin: 'HH:MM', hs: { projet, heures } | null, heure: 'HH:MM', libelle(demi) }
   function travail(box, o) {
     box.innerHTML = '';
+    // Mémo : ce qui a été choisi avant de scanner le QR est gardé sur le téléphone et réaffiché après le scan.
+    var memo = {}; try { memo = o.memo ? JSON.parse(lire(o.memo) || '{}') : {}; } catch (e) { memo = {}; }
+    var noter = function () { if (!o.memo) return; var v = {}; lignes.forEach(function (l) { v[l.demi] = l.sels.map(function (s) { return s.value; }).filter(Boolean).join(' + '); }); if (hsSel) v.hs = hsSel.value; garder(o.memo, JSON.stringify(v)); };
     function choix(v) {
       var s = document.createElement('select'); s.appendChild(new Option('Choisir…', ''));
       var g = {};
@@ -172,9 +175,9 @@
       box.appendChild(el('label', o.libelle ? o.libelle(p.demi) : p.demi));
       var zone = el('div', '', 'travail-demi'); box.appendChild(zone);
       var sels = [], plus = el('button', '+ Ajouter un projet', 'lien'); plus.type = 'button'; zone.appendChild(plus);
-      function ajouter(v) { var s = choix(v); s.dataset.demi = p.demi; zone.insertBefore(s, plus); sels.push(s); plus.classList.toggle('hidden', sels.length >= 3); return s; }
+      function ajouter(v) { var s = choix(v); s.dataset.demi = p.demi; s.addEventListener('change', noter); zone.insertBefore(s, plus); sels.push(s); plus.classList.toggle('hidden', sels.length >= 3); return s; }
       plus.addEventListener('click', function () { ajouter('').focus(); });
-      var vals = String(p.prevu || '').split(' + ').filter(Boolean);
+      var vals = String(memo[p.demi] || p.prevu || '').split(' + ').filter(Boolean);
       (vals.length ? vals : ['']).forEach(ajouter);
       lignes.push({ demi: p.demi, sels: sels });
     });
@@ -183,7 +186,7 @@
     if (o.fin && mn(heure) - mn(o.fin) >= 30) {
       box.appendChild(el('label', 'Heures sup. (après ' + o.fin + ') : sur quel projet ?'));
       var dernier = lignes.length ? lignes[lignes.length - 1].sels[0].value : '';
-      hsSel = choix(o.hs ? o.hs.projet : dernier); box.appendChild(hsSel);
+      hsSel = choix(memo.hs || (o.hs ? o.hs.projet : dernier)); hsSel.addEventListener('change', noter); box.appendChild(hsSel);
       if (o.hs) box.appendChild(el('p', 'Prévu par le responsable : ' + String(o.hs.heures).replace('.', ',') + ' h sur ' + o.hs.projet + '.', 'doux'));
     }
     return {

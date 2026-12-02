@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=26">
-<link rel="stylesheet" href="assets/app.css?v=26">
+<link rel="stylesheet" href="assets/icones.css?v=27">
+<link rel="stylesheet" href="assets/app.css?v=27">
 </head>
 <body>
 <nav class="espaces ouv hidden" id="navO" aria-label="Mon espace">
@@ -49,7 +49,7 @@
     </div>
     <div class="carte hidden" id="blocTravail">
       <h2>Travail du jour</h2>
-      <p class="doux">Vérifiez, corrigez si besoin, puis pointez votre sortie.</p>
+      <p class="doux">Prévu par le responsable. Changez si besoin : votre choix est gardé, même si vous scannez le QR ensuite.</p>
       <div id="listeTravail"></div>
     </div>
     <div class="carte hidden" id="blocScan">
@@ -105,7 +105,7 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=26"></script>
+<script src="assets/app.js?v=27"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil', FILE = 'lamano_file';
@@ -134,13 +134,17 @@
     document.querySelectorAll('#navO button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
   }
 
+  function apercuPointer() {
+    if (!ESP || !ESP.pointage) { montrer('chargement'); $('chargement').firstElementChild.textContent = 'Chargement…'; return chargerEspace(apercuPointer); }
+    AUTO = false; afficher({ qr: { libelle: 'Bureau (aperçu)' }, user: ESP.pointage });
+    LM.msg($('msgAction'), 'Aperçu : ce que la personne voit maintenant. Les boutons ne pointent rien.', 'info');
+  }
   function demarrerApercu() {
-    $('navO').querySelector('[data-v=pointer]').classList.add('hidden');
     var b = document.createElement('div'); b.className = 'bandeau-apercu'; b.textContent = 'Aperçu de l\'espace de ' + APERCU + ' (lecture seule)';
     document.body.insertBefore(b, document.body.firstChild);
     ['msgEnvoyer', 'msgTexte', 'cpGo', 'cpAncien', 'cpNouveau', 'cpNouveau2'].forEach(function (x) { $(x).disabled = true; });
-    $('changer2').classList.add('hidden');
-    vue('semaine');
+    $('changer2').classList.add('hidden'); $('changer').classList.add('hidden');
+    vue('pointer');
   }
   function charger() {
     if (APERCU) return demarrerApercu();
@@ -155,10 +159,10 @@
     if (r.qr) $('lieuNom').textContent = r.qr.libelle;
     if (r.appareilInconnu) LM.garder(CLE, '');
     if (!r.user) { montrer('connexion'); if (r.erreur) LM.msg($('msgConnexion'), r.erreur, 'err'); return; }
-    viderFile(); logoSite();
+    if (!APERCU) viderFile(); logoSite();
     var u = r.user;
     montrer('principal'); VUE = 'pointer';
-    pastilles(); if (!afficher.espace) { afficher.espace = 1; chargerEspace(); }
+    pastilles(); if (!afficher.espace && !APERCU) { afficher.espace = 1; chargerEspace(); }
     $('qui').textContent = u.matricule;
     $('bonjour').textContent = 'Bonjour ' + u.prenom;
     $('hArr').textContent = u.arrivee || '–';
@@ -213,7 +217,7 @@
   var VUE = 'pointer';
   function vue(v) {
     VUE = v;
-    if (v === 'pointer') return APERCU ? null : charger();
+    if (v === 'pointer') return APERCU ? apercuPointer() : charger();
     montrer('v-' + v); window.scrollTo(0, 0);
     var dessiner = function () { if (VUE !== v || !ESP) return; if (APERCU) $('qui').textContent = ESP.nom; ({ semaine: dessinerSemaine, docs: dessinerDocs, msgs: dessinerMsgs, compte: dessinerCompte })[v](); };
     dessiner(); chargerEspace(dessiner);
@@ -308,7 +312,7 @@
 
   var choixTravail = null;
   function construireTravail(u) {
-    choixTravail = LM.travail($('listeTravail'), { plan: u.plan, projets: u.projets, fin: u.fin, hs: u.hs });
+    choixTravail = LM.travail($('listeTravail'), { plan: u.plan, projets: u.projets, fin: u.fin, hs: u.hs, memo: APERCU ? '' : 'lamano_travail_' + u.matricule + '_' + new Date().toISOString().slice(0, 10) });
     $('blocTravail').classList.remove('hidden');
   }
   function travailChoisi() { return choixTravail ? choixTravail.valeur() : null; }
@@ -334,6 +338,7 @@
   function boutons(actifs) { $('btnPointer').disabled = !actifs; $('btnDeplacement').disabled = !actifs; }
 
   function pointer(deplacement) {
+    if (APERCU) return LM.msg($('msgAction'), 'Aperçu : rien n\'est enregistré.', 'info');
     var type = $('btnPointer').dataset.type;
     var d = { appareil: LM.lire(CLE), q: Q, type: type, deplacement: !!deplacement, heureAppareil: Date.now() };
     if (type === 'Sortie') {

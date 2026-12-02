@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=26">
-<link rel="stylesheet" href="assets/app.css?v=26">
+<link rel="stylesheet" href="assets/icones.css?v=27">
+<link rel="stylesheet" href="assets/app.css?v=27">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -255,15 +255,29 @@
         <div class="bon-tete"><h2 id="bnTitre">Nouveau bon</h2><button class="lien" id="bnFermer">Fermer</button></div>
         <div id="bnForm">
           <div class="grille">
-            <div><span class="etiquette">Registre</span><div class="choix" id="bnReg"><button class="p" data-v="Caisse">Caisse</button><button class="p" data-v="Banque">Banque</button></div></div>
-            <div><span class="etiquette">Mouvement</span><div class="choix" id="bnSens"><button class="v" data-v="Entrée">Entrée</button><button class="r" data-v="Sortie">Sortie</button></div></div>
+            <div id="bnRegBox"><span class="etiquette">Registre</span><div class="choix" id="bnReg"><button class="p" data-v="Caisse">Caisse</button><button class="p" data-v="Banque">Banque</button></div></div>
+            <div><span class="etiquette">Mouvement</span><div class="choix" id="bnSens"><button class="v" data-v="Entrée">Entrée</button><button class="r" data-v="Sortie">Sortie</button><button class="p" data-v="Interne">Interne</button></div></div>
           </div>
-          <div class="bon-numero"><span class="doux">N° à écrire sur le bon papier</span><b id="bnNumAff">…</b><button class="lien" id="bnNumAutre">Le bon a déjà un numéro</button></div>
+          <div id="bnInterne" class="hidden">
+            <span class="etiquette">Quel mouvement interne ?</span>
+            <div class="choix choix-int" id="bnInt"><button class="p" data-v="depot">Dépôt en banque</button><button class="p" data-v="retrait">Retrait banque</button><button class="p" data-v="usd-cdf">Change $ → FC</button><button class="p" data-v="cdf-usd">Change FC → $</button></div>
+          </div>
+          <div class="bon-numero"><span class="doux" id="bnNumLib">N° à écrire sur le bon papier</span><b id="bnNumAff">…</b><button class="lien" id="bnNumAutre">Le bon a déjà un numéro</button></div>
           <div id="bnBlocNum" class="hidden"><label for="bnNum">Numéro écrit sur le bon</label><input id="bnNum" placeholder="B.S. 223" autocomplete="off"></div>
           <div class="grille">
             <div><label for="bnDate">Date</label><input type="date" id="bnDate"></div>
-            <div><label for="bnCat">Catégorie</label><select id="bnCat"><option value="">Choisis d'abord Entrée ou Sortie</option></select></div>
+            <div id="bnCatBox"><label for="bnCat">Catégorie</label><select id="bnCat"><option value="">Choisis d'abord Entrée ou Sortie</option></select></div>
           </div>
+          <div id="bnIntChamps" class="hidden">
+            <div id="bnIntVir"><label for="bnIMontant">Montant en dollars</label><input id="bnIMontant" inputmode="decimal" placeholder="0" autocomplete="off">
+              <label for="bnIRef">N° du bordereau <span class="doux">(facultatif)</span></label><input id="bnIRef" autocomplete="off"></div>
+            <div id="bnIntCh" class="grille">
+              <div><label for="bnIDonne" id="bnIDonneL">Je donne ($)</label><input id="bnIDonne" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+              <div><label for="bnIRecu" id="bnIRecuL">Je reçois (FC)</label><input id="bnIRecu" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+            </div>
+            <p class="doux" id="bnITaux"></p>
+          </div>
+          <div id="bnNormal">
           <div id="bnBlocCmd" class="hidden"><label for="bnCmd">Commande</label><select id="bnCmd"></select></div>
           <label for="bnMontant">Montant</label>
           <div class="montant"><input id="bnMontant" inputmode="decimal" placeholder="0" autocomplete="off"><div class="choix" id="bnDev"><button class="p" data-v="USD">$</button><button class="p" data-v="CDF">FC</button></div></div>
@@ -273,6 +287,7 @@
             <div><label for="bnTiers">Client ou fournisseur</label><input id="bnTiers" autocomplete="off"></div>
             <div><label for="bnDes">Désignation</label><input id="bnDes" placeholder="Ce qui a été payé ou reçu" autocomplete="off"></div>
           </div>
+          </div>
           <button class="btn" id="bnGo" disabled><i class="ti ti-check" aria-hidden="true"></i><span id="bnGoTxt">Enregistrer le bon</span></button>
           <div class="msg" id="mBon"></div>
           <a class="btn clair hidden" id="bnSecours" href="https://docs.google.com/forms/d/1PdR65Vrzx_XALZtOX5HbpnE4dsGIrUb4mzEfXWJd8f8/viewform" target="_blank" rel="noopener">Utiliser le formulaire Google</a>
@@ -281,7 +296,7 @@
           <i class="ti ti-circle-check" aria-hidden="true"></i>
           <span id="bnFaitTitre">Bon enregistré</span>
           <b class="bon-num" id="bnFaitNum"></b>
-          <p>Écris ce numéro sur le bon papier.</p>
+          <p id="bnFaitPapier">Écris ce numéro sur le bon papier.</p>
           <p class="msg info" id="bnFaitNote"></p>
           <div class="barre" style="justify-content:center"><button class="btn petit" id="bnEncore"><i class="ti ti-plus" aria-hidden="true"></i>Nouveau bon</button><button class="btn petit clair" id="bnFini">Fermer</button></div>
         </div>
@@ -364,7 +379,7 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=26"></script>
+<script src="assets/app.js?v=27"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -984,11 +999,33 @@
   }
 
   /* ARGENT : saisie d'un bon (transmis au script Comptabilité, qui numérote, écrit et prévient Telegram) */
-  var BN = { prep: null, reg: '', sens: '', dev: '', devAuto: false, envoi: false, cle: '', corr: null, pref: null };
+  var BN = { prep: null, reg: '', sens: '', int: '', dev: '', devAuto: false, envoi: false, cle: '', corr: null, pref: null };
   function bnChoix(id, v) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); }); }
-  function bnTypeNum() { return BN.reg === 'Banque' ? 'TB' : (BN.sens === 'Entrée' ? 'BE' : (BN.sens === 'Sortie' ? 'BS' : '')); }
+  function bnTypeNum() { if (BN.sens === 'Interne') return BN.int ? (BN.int === 'depot' || BN.int === 'retrait' ? 'DB' : 'CH') : ''; return BN.reg === 'Banque' ? 'TB' : (BN.sens === 'Entrée' ? 'BE' : (BN.sens === 'Sortie' ? 'BS' : '')); }
   function bnNombre(s, entier) { s = String(s || '').trim(); s = entier ? s.replace(/[^\d]/g, '') : s.replace(/[\s\u202f$]/g, '').replace(',', '.'); return s === '' ? NaN : Number(s); }
+  function bnMajInterne() {
+    var p = BN.prep, t = bnTypeNum(), g = BN.int, vir = g === 'depot' || g === 'retrait', ch = g === 'usd-cdf' || g === 'cdf-usd';
+    $('bnNumAff').textContent = !p ? '…' : (t && p.prochains[t] ? p.prochains[t] : 'Choisis le mouvement');
+    $('bnNumLib').textContent = ch ? 'N° du change (pas de bon papier)' : (vir ? 'N° à écrire sur le bordereau' : 'N°');
+    $('bnIntChamps').classList.toggle('hidden', !g); $('bnIntVir').classList.toggle('hidden', !vir); $('bnIntCh').classList.toggle('hidden', !ch);
+    $('bnIDonneL').textContent = g === 'cdf-usd' ? 'Je donne (FC)' : 'Je donne ($)'; $('bnIRecuL').textContent = g === 'cdf-usd' ? 'Je reçois ($)' : 'Je reçois (FC)';
+    $('bnIDonne').inputMode = g === 'cdf-usd' ? 'numeric' : 'decimal'; $('bnIRecu').inputMode = g === 'cdf-usd' ? 'decimal' : 'numeric';
+    var mv = bnNombre($('bnIMontant').value, false), d = bnNombre($('bnIDonne').value, g === 'cdf-usd'), r = bnNombre($('bnIRecu').value, g === 'usd-cdf');
+    var usd = g === 'usd-cdf' ? d : r, cdf = g === 'usd-cdf' ? r : d, taux = ch && usd > 0 && cdf > 0 ? Math.round(cdf / usd) : 0;
+    $('bnITaux').textContent = taux ? 'Taux : ' + argent$(taux) + ' FC pour 1 $' + (taux < 1500 || taux > 4500 ? '. Vérifie, ce taux semble anormal.' : '.') : '';
+    var pret = p && !BN.envoi && ((vir && mv >= 1) || (ch && d > 0 && r > 0));
+    $('bnGo').disabled = !pret;
+    $('bnGoTxt').textContent = BN.envoi ? 'Enregistrement…' : !g ? 'Choisis le mouvement interne'
+      : vir ? (mv >= 1 ? 'Enregistrer le ' + (g === 'depot' ? 'dépôt' : 'retrait') + ' de ' + argent$(mv) + ' $' : 'Montant du ' + (g === 'depot' ? 'dépôt' : 'retrait'))
+      : (d > 0 && r > 0 ? 'Enregistrer le change : ' + (g === 'usd-cdf' ? argent$(d) + ' $ → ' + argent$(r) + ' FC' : argent$(d) + ' FC → ' + argent$(r) + ' $') : 'Montants du change');
+  }
   function bnMaj() {
+    var interne = BN.sens === 'Interne';
+    ['bnInterne'].forEach(function (i) { $(i).classList.toggle('hidden', !interne); });
+    ['bnNormal', 'bnRegBox', 'bnCatBox'].forEach(function (i) { $(i).classList.toggle('hidden', interne); });
+    $('bnNumAutre').classList.toggle('hidden', interne || !!BN.corr || !$('bnBlocNum').classList.contains('hidden'));
+    if (interne) { $('bnBlocNum').classList.add('hidden'); return bnMajInterne(); }
+    $('bnIntChamps').classList.add('hidden'); $('bnNumLib').textContent = 'N° à écrire sur le bon papier';
     var p = BN.prep, cat = $('bnCat').value;
     var t = bnTypeNum();
     $('bnNumAff').textContent = BN.corr ? (BN.corr.piece || 'numéro d\'origine') : (!p ? '…' : (t ? p.prochains[t] : 'Choisis le mouvement'));
@@ -1035,7 +1072,8 @@
   }
   function bnOuvrir(pref) {
     pref = pref && pref.sens ? pref : null;
-    BN.prep = null; BN.reg = pref ? pref.registre : caReg; BN.sens = pref ? pref.sens : ''; BN.envoi = false;
+    BN.prep = null; BN.reg = pref ? pref.registre : caReg; BN.sens = pref ? pref.sens : ''; BN.int = ''; BN.envoi = false; bnChoix('bnInt', '');
+    ['bnIMontant', 'bnIRef', 'bnIDonne', 'bnIRecu'].forEach(function (i) { $(i).value = ''; });
     BN.dev = pref && pref.devise ? pref.devise : ''; BN.devAuto = false;
     BN.cle = hasard(); BN.corr = pref && pref.corr ? pref.corr : null; BN.pref = pref; BN.prefFait = false;
     ['bnNum', 'bnMontant', 'bnChange', 'bnTiers', 'bnDes'].forEach(function (i) { $(i).value = ''; });
@@ -1044,6 +1082,7 @@
     $('bnCat').dataset.pour = ''; $('bnCmd').dataset.pour = '';
     $('bnDate').value = pref && pref.date ? pref.date : D.jour.date; $('bnDate').max = D.jour.date;
     bnChoix('bnReg', BN.reg); bnChoix('bnSens', BN.sens);
+    $('bnSens').querySelector('[data-v="Interne"]').classList.toggle('hidden', !!BN.corr);
     $('bnForm').classList.remove('hidden'); $('bnFait').classList.add('hidden'); $('bnCarte').classList.remove('hidden');
     $('bnSecours').classList.add('hidden');
     // Listes et prochains numéros du dernier chargement : le formulaire est utilisable tout de suite.
@@ -1081,14 +1120,15 @@
   $('bnEncore').addEventListener('click', function () { bnOuvrir(); });
   [$('bnFermer'), $('bnFini')].forEach(function (b) { b.addEventListener('click', function () { $('bnCarte').classList.add('hidden'); }); });
   $('bnNumAutre').addEventListener('click', function () { $('bnBlocNum').classList.remove('hidden'); $('bnNumAutre').classList.add('hidden'); $('bnNum').focus(); });
-  [['bnReg', 'reg'], ['bnSens', 'sens'], ['bnDev', 'dev']].forEach(function (x) {
+  [['bnReg', 'reg'], ['bnSens', 'sens'], ['bnDev', 'dev'], ['bnInt', 'int']].forEach(function (x) {
     document.querySelectorAll('#' + x[0] + ' button').forEach(function (b) {
       b.addEventListener('click', function () { BN[x[1]] = b.dataset.v; if (x[1] === 'dev') BN.devAuto = false; bnChoix(x[0], b.dataset.v); bnMaj(); });
     });
   });
-  ['bnCat', 'bnCmd', 'bnMontant', 'bnDes', 'bnDate'].forEach(function (i) { $(i).addEventListener('input', bnMaj); $(i).addEventListener('change', bnMaj); });
+  ['bnCat', 'bnCmd', 'bnMontant', 'bnDes', 'bnDate', 'bnIMontant', 'bnIDonne', 'bnIRecu'].forEach(function (i) { $(i).addEventListener('input', bnMaj); $(i).addEventListener('change', bnMaj); });
   $('bnGo').addEventListener('click', function () {
     if ($('bnGo').disabled) return;
+    if (BN.sens === 'Interne') return bnEnvoyerInterne();
     var t = bnTypeNum(), autre = $('bnNum').value.trim();
     var bon = {
       registre: BN.reg, sens: BN.sens, date: $('bnDate').value, piece: BN.corr ? BN.corr.piece : (autre || BN.prep.prochains[t]), categorie: $('bnCat').value,
@@ -1102,7 +1142,7 @@
     var surOk = function (r) {
       BN.envoi = false; msg($('mBon'), '');
       $('bnFaitTitre').textContent = corr ? 'Bon corrigé' : (r.dejaEnregistre ? 'Bon déjà enregistré' : 'Bon enregistré');
-      $('bnFaitNum').textContent = r.numero;
+      $('bnFaitNum').textContent = r.numero; $('bnFaitPapier').classList.remove('hidden');
       // Prochain numéro gardé sur le téléphone : le bon suivant s'ouvre sans attendre.
       if (!corr && BN.prep && BN.prep.prochains[t] !== undefined && /^(B\.E|B\.S|T\.B)/.test(r.numero) && r.numero.slice(0, 4) === String(BN.prep.prochains[t]).slice(0, 4)) {
         BN.prep.prochains[t] = bnNumeroSuivant(r.numero); cacheGarder('bonprep_' + D.site, BN.prep);
@@ -1120,6 +1160,25 @@
     if (corr) appel('dirBonModifier', D.site, corr, bon, surErreur, surOk);
     else appel('dirBonEnregistrer', D.site, bon, surErreur, surOk);
   });
+
+  function bnEnvoyerInterne() {
+    var g = BN.int, t = bnTypeNum(), m = { genre: g, date: $('bnDate').value, montant: $('bnIMontant').value.trim(), reference: $('bnIRef').value.trim(),
+      donne: $('bnIDonne').value.trim(), recu: $('bnIRecu').value.trim(), cle: BN.cle };
+    BN.envoi = true; bnMaj(); msg($('mBon'), 'Enregistrement dans la comptabilité, quelques secondes…', 'info');
+    appel('dirBonInterne', D.site, m, function (e) { BN.envoi = false; bnMaj(); msg($('mBon'), e + (/réseau|connexion/i.test(e) ? ' Tu peux réessayer : rien ne sera enregistré deux fois.' : ''), 'err'); }, function (r) {
+      BN.envoi = false; msg($('mBon'), '');
+      $('bnFaitTitre').textContent = r.dejaEnregistre ? 'Déjà enregistré' : (g === 'depot' ? 'Dépôt enregistré' : g === 'retrait' ? 'Retrait enregistré' : 'Change enregistré');
+      $('bnFaitNum').textContent = r.numero; $('bnFaitPapier').classList.add('hidden');
+      if (BN.prep && /^(CH|DB) /.test(r.numero)) { BN.prep.prochains[t] = bnNumeroSuivant(r.numero); cacheGarder('bonprep_' + D.site, BN.prep); }
+      var note = g === 'depot' || g === 'retrait' ? 'Écrit dans la Caisse et dans la Banque. Écris ' + r.numero + ' sur le bordereau.' : 'Une ligne dans la Caisse, hors recettes et dépenses. Pas de bon papier.';
+      $('bnFaitNote').textContent = (r.dejaEnregistre ? 'Ce mouvement était déjà arrivé dans la comptabilité : il n\'a pas été enregistré deux fois. ' : '') + note;
+      $('bnFaitNote').classList.remove('hidden');
+      $('bnForm').classList.add('hidden'); $('bnFait').classList.remove('hidden');
+      var reg = r.registre || 'Caisse';
+      if (caReg !== reg) { caReg = reg; document.querySelectorAll('#regChoix button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === caReg); }); }
+      if (r.caisse) caisseFraiche(r.caisse, m.date.slice(0, 7)); else chargerCaisse(m.date.slice(0, 7));
+    });
+  }
 
   /* ACCUEIL : chiffres + liste « À faire » */
   function remplirAccueil() {
