@@ -339,3 +339,4 @@ body.ouv { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 textarea#msgTexte { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; padding: 12px; border: 2px solid var(--trait); border-radius: 12px; margin-top: 10px; resize: vertical; }
 .ms-zone textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px; border: 2px solid var(--trait); border-radius: 10px; margin: 10px 0 8px; resize: vertical; }
 .vue-portail #horloge, .vue-portail #date, .vue-portail #lieu { display: none !important; }
+.bandeau-apercu { position: sticky; top: 0; z-index: 8; background: var(--orange-pale); color: var(--orange); font-weight: 700; text-align: center; padding: 8px 12px; font-size: 14px; }

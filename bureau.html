@@ -10,8 +10,8 @@
 <link rel="manifest" href="manifest-bureau.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=25">
-<link rel="stylesheet" href="assets/app.css?v=25">
+<link rel="stylesheet" href="assets/icones.css?v=26">
+<link rel="stylesheet" href="assets/app.css?v=26">
 <style>
   .code6 { font: 600 52px/1 var(--serif); letter-spacing: 8px; text-align: center; color: var(--bois-fonce); margin: 14px 0; font-variant-numeric: tabular-nums; }
   .pos { text-align: center; color: var(--gris); font-size: 14px; margin-top: 10px; }
@@ -85,7 +85,7 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=25"></script>
+<script src="assets/app.js?v=26"></script>
 <script>
 (function () {
   var $ = LM.$, CLE = 'lamano_borne';
@@ -211,6 +211,14 @@
       choixTravail = LM.travail(box, { plan: r.plan, projets: r.projets, fin: r.fin, hs: r.hs, heure: r.heure, libelle: function (d) { return 'Travail ' + d.toLowerCase(); } });
     }
     ecran('confirm'); delai(accueil, 45000);
+    // Validation automatique : arrivée, ou sortie à l'heure avec le travail déjà connu. Sinon on attend le bouton.
+    var mn = function (hm) { var x = String(hm || '').split(':'); return Number(x[0]) * 60 + Number(x[1] || 0); };
+    var tot = r.type === 'Arrivée' || (r.type === 'Sortie' && choixTravail && choixTravail.valeur() && !(r.fin && mn(r.heure) < mn(r.fin) - 30));
+    if (tot) {
+      var n = confirmer.n = (confirmer.n || 0) + 1, id0 = ident;
+      LM.msg($('msgConfirm'), 'Enregistrement automatique…', 'info');
+      setTimeout(function () { if (confirmer.n === n && ident && ident === id0) $('cfOk').click(); }, 1500);
+    } else if (r.type === 'Sortie' && r.fin && mn(r.heure) < mn(r.fin) - 30) LM.msg($('msgConfirm'), 'Il est tôt pour la sortie : appuyez sur Valider seulement si la personne part vraiment.', 'info');
   }
   $('cfOk').addEventListener('click', function () {
     if (!ident) return accueil();

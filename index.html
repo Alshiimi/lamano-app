@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=25">
-<link rel="stylesheet" href="assets/app.css?v=25">
+<link rel="stylesheet" href="assets/icones.css?v=26">
+<link rel="stylesheet" href="assets/app.css?v=26">
 </head>
 <body>
 <nav class="espaces ouv hidden" id="navO" aria-label="Mon espace">
@@ -105,11 +105,17 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=25"></script>
+<script src="assets/app.js?v=26"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil', FILE = 'lamano_file';
-  var Q = (new URLSearchParams(location.search).get('q') || '').replace(/[^A-Za-z0-9]/g, '');
+  var PARAMS = new URLSearchParams(location.search);
+  var Q = (PARAMS.get('q') || '').replace(/[^A-Za-z0-9]/g, '');
+  // Aperçu Direction : ?apercu=LM010&site=KIN, lecture seule, avec le téléphone de la Direction.
+  var APERCU = (PARAMS.get('apercu') || '').replace(/[^A-Za-z0-9]/g, ''), APERCU_SITE = (PARAMS.get('site') || '').replace(/[^A-Za-z0-9]/g, '');
+  // Pointage automatique : seulement juste après un scan (lien du QR ouvert, ou scanner de l'app), jamais au simple retour dans l'app.
+  var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+  var AUTO = !!Q && !PARAMS.get('s') && nav.type !== 'reload' && nav.type !== 'back_forward';
   var etat = null, scanner = null;
   LM.horloge('horloge', 'date');
   var LOGOS = { KIN: ['assets/logo-kinshasa.png', 'LaMano Kinshasa'], GOM: ['assets/logo-goma.png', 'LaMano Goma'] };
@@ -128,7 +134,16 @@
     document.querySelectorAll('#navO button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
   }
 
+  function demarrerApercu() {
+    $('navO').querySelector('[data-v=pointer]').classList.add('hidden');
+    var b = document.createElement('div'); b.className = 'bandeau-apercu'; b.textContent = 'Aperçu de l\'espace de ' + APERCU + ' (lecture seule)';
+    document.body.insertBefore(b, document.body.firstChild);
+    ['msgEnvoyer', 'msgTexte', 'cpGo', 'cpAncien', 'cpNouveau', 'cpNouveau2'].forEach(function (x) { $(x).disabled = true; });
+    $('changer2').classList.add('hidden');
+    vue('semaine');
+  }
   function charger() {
+    if (APERCU) return demarrerApercu();
     montrer('chargement');
     $('chargement').firstElementChild.textContent = 'Chargement…';
     LM.api('terrainInit', Q, LM.lire(CLE)).then(afficher, function (e) { $('chargement').firstElementChild.textContent = LM.erreurTexte(e); });
@@ -168,31 +183,39 @@
       $('btnDeplacement').classList.remove('hidden');
     }
     $('btnPointer').dataset.type = prochain;
+    if (AUTO && r.qr && !r.erreur) {
+      AUTO = false; history.replaceState(null, '', '?q=' + Q + '&s=1');
+      var mn = function (hm) { var x = String(hm || '').split(':'); return Number(x[0]) * 60 + Number(x[1] || 0); };
+      if (prochain === 'Arrivée') { LM.msg($('msgAction'), 'Pointage automatique de votre arrivée…', 'info'); pointer(false); }
+      else if (u.fin && mn(new Date().toTimeString().slice(0, 5)) < mn(u.fin) - 30) LM.msg($('msgAction'), 'Il est tôt pour la sortie : appuyez sur « Pointer ma sortie » si vous partez vraiment.', 'info');
+      else if (travailChoisi()) { LM.msg($('msgAction'), 'Pointage automatique de votre sortie…', 'info'); pointer(false); }
+      else LM.msg($('msgAction'), 'Choisissez le travail du jour, puis appuyez sur « Pointer ma sortie ».', 'info');
+    }
   }
 
   /* MON ESPACE : ma semaine, documents, messages, mon compte. Données gardées sur le téléphone pour un affichage immédiat. */
   var ESP = null, CLE_ESP = 'lamano_espace', CLE_VUS = 'lamano_vus';
-  try { ESP = JSON.parse(LM.lire(CLE_ESP) || 'null'); } catch (e) { ESP = null; }
+  try { ESP = APERCU ? null : JSON.parse(LM.lire(CLE_ESP) || 'null'); } catch (e) { ESP = null; }
   function vus() { try { return JSON.parse(LM.lire(CLE_VUS) || '{}'); } catch (e) { return {}; } }
   function marquerVu(type, id) { var v = vus(); v[type] = v[type] || []; if (v[type].indexOf(id) < 0) v[type].push(id); LM.garder(CLE_VUS, JSON.stringify(v)); pastilles(); }
-  function nouveauxDocs() { var v = vus().docs || []; return ESP ? ESP.documents.filter(function (d) { return v.indexOf(d.id) < 0; }) : []; }
-  function nouvellesReponses() { var v = vus().rep || []; return ESP ? ESP.idees.filter(function (x) { return x.reponse && v.indexOf(x.id) < 0; }) : []; }
+  function nouveauxDocs() { if (APERCU) return []; var v = vus().docs || []; return ESP ? ESP.documents.filter(function (d) { return v.indexOf(d.id) < 0; }) : []; }
+  function nouvellesReponses() { if (APERCU) return []; var v = vus().rep || []; return ESP ? ESP.idees.filter(function (x) { return x.reponse && v.indexOf(x.id) < 0; }) : []; }
   function pastilles() {
     [['pDocs', nouveauxDocs().length], ['pMsgs', nouvellesReponses().length]].forEach(function (x) { $(x[0]).textContent = x[1]; $(x[0]).classList.toggle('hidden', !x[1]); });
   }
   function chargerEspace(apres) {
-    LM.api('monEspace', LM.lire(CLE)).then(function (r) {
+    (APERCU ? LM.api('dirEspaceDe', LM.lire(CLE), APERCU_SITE, APERCU) : LM.api('monEspace', LM.lire(CLE))).then(function (r) {
       if (!r || !r.documents) return;
       if (ESP && ESP.matricule !== r.matricule) LM.garder(CLE_VUS, '');
-      ESP = r; LM.garder(CLE_ESP, JSON.stringify(r)); pastilles(); if (apres) apres();
+      ESP = r; if (!APERCU) LM.garder(CLE_ESP, JSON.stringify(r)); pastilles(); if (apres) apres();
     }, function (e) { if (apres && !ESP) LM.msg($('mDocs'), LM.erreurTexte(e), 'err'); });
   }
   var VUE = 'pointer';
   function vue(v) {
     VUE = v;
-    if (v === 'pointer') return charger();
+    if (v === 'pointer') return APERCU ? null : charger();
     montrer('v-' + v); window.scrollTo(0, 0);
-    var dessiner = function () { if (VUE !== v || !ESP) return; ({ semaine: dessinerSemaine, docs: dessinerDocs, msgs: dessinerMsgs, compte: dessinerCompte })[v](); };
+    var dessiner = function () { if (VUE !== v || !ESP) return; if (APERCU) $('qui').textContent = ESP.nom; ({ semaine: dessinerSemaine, docs: dessinerDocs, msgs: dessinerMsgs, compte: dessinerCompte })[v](); };
     dessiner(); chargerEspace(dessiner);
   }
   document.querySelectorAll('#navO button').forEach(function (b) { b.addEventListener('click', function () { vue(b.dataset.v); }); });
@@ -239,13 +262,13 @@
   }
   function ouvrirDoc(d, b) {
     b.disabled = true; LM.msg($('mDocs'), 'Téléchargement de « ' + d.titre + ' »…', 'info');
-    LM.api('monDocument', LM.lire(CLE), d.id).then(function (r) {
+    (APERCU ? LM.api('dirDocumentDe', LM.lire(CLE), APERCU_SITE, APERCU, d.id) : LM.api('monDocument', LM.lire(CLE), d.id)).then(function (r) {
       b.disabled = false; LM.msg($('mDocs'), '');
       var bin = atob(r.base64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([a], { type: r.mime })), l = document.createElement('a');
       l.href = url; l.download = r.nom; document.body.appendChild(l); l.click(); l.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-      marquerVu('docs', d.id); dessinerDocs();
+      if (!APERCU) marquerVu('docs', d.id); dessinerDocs();
       LM.msg($('mDocs'), '« ' + d.titre + ' » est téléchargé : ouvrez-le depuis les notifications ou le dossier Téléchargements.', 'ok');
     }, function (e) { b.disabled = false; LM.msg($('mDocs'), LM.erreurTexte(e), 'err'); });
   }
@@ -255,7 +278,7 @@
       var it = el('div', '', 'item'), h = el('div', '', 'h');
       h.appendChild(el('span', 'Vous, le ' + x.date.slice(8, 10) + '/' + x.date.slice(5, 7))); h.appendChild(el('span', x.reponse ? 'Répondu' : 'En attente', 'tag ' + (x.reponse ? 't-ok' : 't-gr')));
       it.appendChild(h); it.appendChild(el('p', x.message, 'msg-o'));
-      if (x.reponse) { var r = el('div', '', 'rep-o'); r.appendChild(el('b', (x.reponduPar || 'Direction') + ' :')); r.appendChild(document.createTextNode(' ' + x.reponse)); it.appendChild(r); marquerVu('rep', x.id); }
+      if (x.reponse) { var r = el('div', '', 'rep-o'); r.appendChild(el('b', 'Direction :')); r.appendChild(document.createTextNode(' ' + x.reponse)); it.appendChild(r); if (!APERCU) marquerVu('rep', x.id); }
       box.appendChild(it);
     });
   }
@@ -268,7 +291,7 @@
     }, function (e) { $('msgEnvoyer').disabled = false; LM.msg($('mMsg'), LM.erreurTexte(e), 'err'); });
   });
   function dessinerCompte() {
-    $('cpNom').textContent = ESP.nom;
+    $('cpNom').textContent = ESP.nom + (APERCU ? ' (aperçu)' : '');
     var dl = $('cpInfos'); dl.innerHTML = '';
     [['Matricule', ESP.matricule], ['Poste', ESP.poste], ['Date d\'entrée', ESP.entree ? ESP.entree.split('-').reverse().join('/') : ''], ['Téléphone', ESP.telephone], ['Retards ce mois', String(ESP.retardsMois)]]
       .forEach(function (x) { if (!x[1]) return; dl.appendChild(el('dt', x[0])); dl.appendChild(el('dd', x[1])); });
@@ -297,7 +320,7 @@
     scanner.demarrer(function (texte) {
       var m = texte.match(/[?&]q=([A-Za-z0-9]+)/);
       if (!m) { LM.msg($('msgAction'), 'Ce code QR n\'est pas celui du bureau.', 'err'); return; }
-      arreterScan(); Q = m[1];
+      arreterScan(); Q = m[1]; AUTO = true;
       history.replaceState(null, '', '?q=' + Q);
       charger();
     }).catch(function () {
