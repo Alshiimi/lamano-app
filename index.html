@@ -11,10 +11,17 @@
 <meta name="apple-mobile-web-app-title" content="LaMano">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=24">
-<link rel="stylesheet" href="assets/app.css?v=24">
+<link rel="stylesheet" href="assets/icones.css?v=25">
+<link rel="stylesheet" href="assets/app.css?v=25">
 </head>
 <body>
+<nav class="espaces ouv hidden" id="navO" aria-label="Mon espace">
+  <button data-v="pointer" class="on"><i class="ti ti-qrcode" aria-hidden="true"></i>Pointer</button>
+  <button data-v="semaine"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Ma semaine</button>
+  <button data-v="docs"><i class="ti ti-files" aria-hidden="true"></i>Documents<span class="pastille hidden" id="pDocs"></span></button>
+  <button data-v="msgs"><i class="ti ti-message" aria-hidden="true"></i>Messages<span class="pastille hidden" id="pMsgs"></span></button>
+  <button data-v="compte"><i class="ti ti-id-badge-2" aria-hidden="true"></i>Mon compte</button>
+</nav>
 <header class="tete"><div class="dans"><img class="logo" id="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui"></span></div></header>
 <main>
   <div class="horloge" id="horloge">--:--</div>
@@ -59,16 +66,49 @@
     <p style="text-align:center"><button class="lien" id="changer">Pas vous ? Changer de personne</button></p>
   </section>
 
+  <section id="v-semaine" class="hidden vue-o" style="margin-top:14px">
+    <div class="carte" id="semPrevu"></div>
+    <h2 class="titre-o">Mes 7 derniers jours</h2>
+    <div id="semJours"><p class="vide">Chargement…</p></div>
+  </section>
+  <section id="v-docs" class="hidden vue-o" style="margin-top:14px">
+    <h2 class="titre-o">Mes documents</h2>
+    <div class="msg" id="mDocs"></div>
+    <div id="docsListe"><p class="vide">Chargement…</p></div>
+  </section>
+  <section id="v-msgs" class="hidden vue-o" style="margin-top:14px">
+    <div class="carte">
+      <h2>Écrire à la Direction</h2>
+      <p class="doux">Une idée, un problème, un besoin pour l'atelier. La Direction vous répond ici.</p>
+      <textarea id="msgTexte" rows="4" maxlength="1000" aria-label="Votre message"></textarea>
+      <button class="btn" id="msgEnvoyer"><i class="ti ti-message" aria-hidden="true"></i>Envoyer</button>
+      <div class="msg" id="mMsg"></div>
+    </div>
+    <div id="msgListe"></div>
+  </section>
+  <section id="v-compte" class="hidden vue-o" style="margin-top:14px">
+    <div class="carte"><h2 id="cpNom"></h2><dl class="fiche" id="cpInfos"></dl></div>
+    <div class="carte">
+      <h2>Changer mon code secret</h2>
+      <label for="cpAncien">Code actuel</label><input id="cpAncien" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label for="cpNouveau">Nouveau code (4 chiffres)</label><input id="cpNouveau" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label for="cpNouveau2">Nouveau code, encore une fois</label><input id="cpNouveau2" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <button class="btn" id="cpGo"><i class="ti ti-key" aria-hidden="true"></i>Changer le code</button>
+      <div class="msg" id="mCp"></div>
+    </div>
+    <p style="text-align:center"><button class="lien" id="changer2">Pas vous ? Changer de personne</button></p>
+  </section>
+
   <section id="resultat" class="hidden" style="margin-top:14px">
     <div class="resultat" id="resBloc"><i id="resIcone" aria-hidden="true"></i><h2 id="resTitre"></h2><p id="resTexte"></p></div>
     <button class="btn clair" id="btnRetour">Retour</button>
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=24"></script>
+<script src="assets/app.js?v=25"></script>
 <script>
 (function () {
-  var $ = LM.$, CLE = 'lamano_appareil', FILE = 'lamano_file';
+  var $ = LM.$, el = LM.el, CLE = 'lamano_appareil', FILE = 'lamano_file';
   var Q = (new URLSearchParams(location.search).get('q') || '').replace(/[^A-Za-z0-9]/g, '');
   var etat = null, scanner = null;
   LM.horloge('horloge', 'date');
@@ -79,7 +119,14 @@
   }
   logoSite();
 
-  function montrer(id) { ['chargement', 'connexion', 'principal', 'resultat'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+  function montrer(id) {
+    ['chargement', 'connexion', 'principal', 'resultat', 'v-semaine', 'v-docs', 'v-msgs', 'v-compte'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    var portail = ['principal', 'v-semaine', 'v-docs', 'v-msgs', 'v-compte'].indexOf(id) >= 0;
+    $('navO').classList.toggle('hidden', !portail); document.body.classList.toggle('ouv', portail);
+    document.body.classList.toggle('vue-portail', id.indexOf('v-') === 0);
+    var v = id === 'principal' ? 'pointer' : id.replace('v-', '');
+    document.querySelectorAll('#navO button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+  }
 
   function charger() {
     montrer('chargement');
@@ -95,7 +142,8 @@
     if (!r.user) { montrer('connexion'); if (r.erreur) LM.msg($('msgConnexion'), r.erreur, 'err'); return; }
     viderFile(); logoSite();
     var u = r.user;
-    montrer('principal');
+    montrer('principal'); VUE = 'pointer';
+    pastilles(); if (!afficher.espace) { afficher.espace = 1; chargerEspace(); }
     $('qui').textContent = u.matricule;
     $('bonjour').textContent = 'Bonjour ' + u.prenom;
     $('hArr').textContent = u.arrivee || '–';
@@ -121,6 +169,119 @@
     }
     $('btnPointer').dataset.type = prochain;
   }
+
+  /* MON ESPACE : ma semaine, documents, messages, mon compte. Données gardées sur le téléphone pour un affichage immédiat. */
+  var ESP = null, CLE_ESP = 'lamano_espace', CLE_VUS = 'lamano_vus';
+  try { ESP = JSON.parse(LM.lire(CLE_ESP) || 'null'); } catch (e) { ESP = null; }
+  function vus() { try { return JSON.parse(LM.lire(CLE_VUS) || '{}'); } catch (e) { return {}; } }
+  function marquerVu(type, id) { var v = vus(); v[type] = v[type] || []; if (v[type].indexOf(id) < 0) v[type].push(id); LM.garder(CLE_VUS, JSON.stringify(v)); pastilles(); }
+  function nouveauxDocs() { var v = vus().docs || []; return ESP ? ESP.documents.filter(function (d) { return v.indexOf(d.id) < 0; }) : []; }
+  function nouvellesReponses() { var v = vus().rep || []; return ESP ? ESP.idees.filter(function (x) { return x.reponse && v.indexOf(x.id) < 0; }) : []; }
+  function pastilles() {
+    [['pDocs', nouveauxDocs().length], ['pMsgs', nouvellesReponses().length]].forEach(function (x) { $(x[0]).textContent = x[1]; $(x[0]).classList.toggle('hidden', !x[1]); });
+  }
+  function chargerEspace(apres) {
+    LM.api('monEspace', LM.lire(CLE)).then(function (r) {
+      if (!r || !r.documents) return;
+      if (ESP && ESP.matricule !== r.matricule) LM.garder(CLE_VUS, '');
+      ESP = r; LM.garder(CLE_ESP, JSON.stringify(r)); pastilles(); if (apres) apres();
+    }, function (e) { if (apres && !ESP) LM.msg($('mDocs'), LM.erreurTexte(e), 'err'); });
+  }
+  var VUE = 'pointer';
+  function vue(v) {
+    VUE = v;
+    if (v === 'pointer') return charger();
+    montrer('v-' + v); window.scrollTo(0, 0);
+    var dessiner = function () { if (VUE !== v || !ESP) return; ({ semaine: dessinerSemaine, docs: dessinerDocs, msgs: dessinerMsgs, compte: dessinerCompte })[v](); };
+    dessiner(); chargerEspace(dessiner);
+  }
+  document.querySelectorAll('#navO button').forEach(function (b) { b.addEventListener('click', function () { vue(b.dataset.v); }); });
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  function jourTxt(iso) { var d = new Date(iso + 'T12:00:00'); return JOURS[d.getDay()] + ' ' + iso.slice(8) + '/' + iso.slice(5, 7); }
+  function nTxt(x) { return String(x).replace('.', ','); }
+  function rangTxt(n) { return n === 1 ? '1er retard du mois' : n + 'e retard du mois'; }
+  function dessinerSemaine() {
+    var c = $('semPrevu'); c.innerHTML = '';
+    [ESP.aujourdhui ? ['Aujourd\'hui', ESP.aujourdhui] : null, ['Prochain jour, ' + jourTxt(ESP.prochain.date), ESP.prochain]].filter(Boolean).forEach(function (x) {
+      c.appendChild(el('h2', x[0]));
+      var vide = true;
+      x[1].demis.forEach(function (d) { if (!d.projet) return; vide = false; var l = el('div', '', 'ligne-etat'); l.appendChild(el('span', d.demi)); l.appendChild(el('b', d.projet)); c.appendChild(l); });
+      if (x[1].hs) { vide = false; var l = el('div', '', 'ligne-etat'); l.appendChild(el('span', 'Heures sup.')); l.appendChild(el('b', nTxt(x[1].hs.heures) + ' h · ' + x[1].hs.projet)); c.appendChild(l); }
+      if (vide) c.appendChild(el('p', 'Pas encore de travail prévu.', 'doux'));
+    });
+    var box = $('semJours'); box.innerHTML = '';
+    ESP.jours.forEach(function (j) {
+      var it = el('div', '', 'item'), h = el('div', '', 'h');
+      h.appendChild(el('span', jourTxt(j.date).replace(/^./, function (x) { return x.toUpperCase(); })));
+      h.appendChild(el('span', j.arrivee ? j.arrivee + (j.sortie ? ' → ' + j.sortie : '') : (j.ferie ? 'Férié' : j.absence || 'Pas de pointage')));
+      it.appendChild(h);
+      if (j.projets.length) it.appendChild(el('div', j.projets.join(' + '), 'd'));
+      var tags = el('div', '', 'tags-o');
+      if (j.rang) tags.appendChild(el('span', rangTxt(j.rang) + ' (' + j.retard + ' min)', 'tag t-or'));
+      if (j.absence && j.arrivee) tags.appendChild(el('span', j.absence, 'tag t-gr'));
+      if (j.hs) tags.appendChild(el('span', nTxt(j.hs) + ' h sup.', 'tag t-ok'));
+      if (tags.children.length) it.appendChild(tags);
+      box.appendChild(it);
+    });
+  }
+  function dessinerDocs() {
+    var box = $('docsListe'); box.innerHTML = '';
+    if (!ESP.documents.length) { box.appendChild(el('p', 'Aucun document pour le moment.', 'vide')); return; }
+    var nouv = nouveauxDocs().map(function (d) { return d.id; });
+    ESP.documents.forEach(function (d) {
+      var b = el('button', '', 'doc-o'); b.type = 'button';
+      b.appendChild(LM.icone(d.type === 'Fiche de paie' ? 'cash' : d.type === 'Règlement' || d.type === 'Note de service' ? 'file-certificate' : 'file-text'));
+      var t = el('span', '', 'doc-t'); t.appendChild(el('b', d.titre)); t.appendChild(el('span', d.type + ' · ' + d.date.split('-').reverse().join('/'), 'doux')); b.appendChild(t);
+      if (nouv.indexOf(d.id) >= 0) b.appendChild(el('span', 'Nouveau', 'tag t-or'));
+      b.addEventListener('click', function () { ouvrirDoc(d, b); });
+      box.appendChild(b);
+    });
+  }
+  function ouvrirDoc(d, b) {
+    b.disabled = true; LM.msg($('mDocs'), 'Téléchargement de « ' + d.titre + ' »…', 'info');
+    LM.api('monDocument', LM.lire(CLE), d.id).then(function (r) {
+      b.disabled = false; LM.msg($('mDocs'), '');
+      var bin = atob(r.base64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([a], { type: r.mime })), l = document.createElement('a');
+      l.href = url; l.download = r.nom; document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      marquerVu('docs', d.id); dessinerDocs();
+      LM.msg($('mDocs'), '« ' + d.titre + ' » est téléchargé : ouvrez-le depuis les notifications ou le dossier Téléchargements.', 'ok');
+    }, function (e) { b.disabled = false; LM.msg($('mDocs'), LM.erreurTexte(e), 'err'); });
+  }
+  function dessinerMsgs() {
+    var box = $('msgListe'); box.innerHTML = '';
+    ESP.idees.forEach(function (x) {
+      var it = el('div', '', 'item'), h = el('div', '', 'h');
+      h.appendChild(el('span', 'Vous, le ' + x.date.slice(8, 10) + '/' + x.date.slice(5, 7))); h.appendChild(el('span', x.reponse ? 'Répondu' : 'En attente', 'tag ' + (x.reponse ? 't-ok' : 't-gr')));
+      it.appendChild(h); it.appendChild(el('p', x.message, 'msg-o'));
+      if (x.reponse) { var r = el('div', '', 'rep-o'); r.appendChild(el('b', (x.reponduPar || 'Direction') + ' :')); r.appendChild(document.createTextNode(' ' + x.reponse)); it.appendChild(r); marquerVu('rep', x.id); }
+      box.appendChild(it);
+    });
+  }
+  $('msgEnvoyer').addEventListener('click', function () {
+    var t = $('msgTexte').value.trim(); if (t.length < 3) return LM.msg($('mMsg'), 'Écrivez votre message.', 'err');
+    $('msgEnvoyer').disabled = true; LM.msg($('mMsg'), 'Envoi…', 'info');
+    LM.api('monIdee', LM.lire(CLE), t).then(function (r) {
+      $('msgEnvoyer').disabled = false; $('msgTexte').value = ''; ESP = r; LM.garder(CLE_ESP, JSON.stringify(r)); dessinerMsgs();
+      LM.msg($('mMsg'), 'Message envoyé à la Direction.', 'ok');
+    }, function (e) { $('msgEnvoyer').disabled = false; LM.msg($('mMsg'), LM.erreurTexte(e), 'err'); });
+  });
+  function dessinerCompte() {
+    $('cpNom').textContent = ESP.nom;
+    var dl = $('cpInfos'); dl.innerHTML = '';
+    [['Matricule', ESP.matricule], ['Poste', ESP.poste], ['Date d\'entrée', ESP.entree ? ESP.entree.split('-').reverse().join('/') : ''], ['Téléphone', ESP.telephone], ['Retards ce mois', String(ESP.retardsMois)]]
+      .forEach(function (x) { if (!x[1]) return; dl.appendChild(el('dt', x[0])); dl.appendChild(el('dd', x[1])); });
+  }
+  $('cpGo').addEventListener('click', function () {
+    var a = $('cpAncien').value, n = $('cpNouveau').value, n2 = $('cpNouveau2').value;
+    if (n !== n2) return LM.msg($('mCp'), 'Les deux nouveaux codes ne sont pas pareils.', 'err');
+    $('cpGo').disabled = true; LM.msg($('mCp'), 'Enregistrement…', 'info');
+    LM.api('monCode', LM.lire(CLE), a, n).then(function () {
+      $('cpGo').disabled = false; ['cpAncien', 'cpNouveau', 'cpNouveau2'].forEach(function (x) { $(x).value = ''; });
+      LM.msg($('mCp'), 'Code changé. Retenez-le : il sert aussi au téléphone bureau.', 'ok');
+    }, function (e) { $('cpGo').disabled = false; LM.msg($('mCp'), LM.erreurTexte(e), 'err'); });
+  });
 
   var choixTravail = null;
   function construireTravail(u) {
@@ -212,8 +373,10 @@
   $('btnPointer').addEventListener('click', function () { pointer(false); });
   $('btnDeplacement').addEventListener('click', function () { pointer(true); });
   $('btnRetour').addEventListener('click', charger);
-  $('changer').addEventListener('click', function () {
-    if (window.confirm('Retirer votre nom de ce téléphone ? Il faudra retaper matricule et code.')) { LM.garder(CLE, ''); charger(); }
+  ['changer', 'changer2'].forEach(function (id) {
+    $(id).addEventListener('click', function () {
+      if (window.confirm('Retirer votre nom de ce téléphone ? Il faudra retaper matricule et code.')) { LM.garder(CLE, ''); LM.garder(CLE_ESP, ''); LM.garder(CLE_VUS, ''); ESP = null; afficher.espace = 0; charger(); }
+    });
   });
   window.addEventListener('online', viderFile);
   LM.surveillerVersion('auto', function () { return $('resultat').classList.contains('hidden') && $('blocScan').classList.contains('hidden') && !$('btnPointer').disabled; });

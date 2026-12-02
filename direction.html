@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=24">
-<link rel="stylesheet" href="assets/app.css?v=24">
+<link rel="stylesheet" href="assets/icones.css?v=25">
+<link rel="stylesheet" href="assets/app.css?v=25">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -54,7 +54,7 @@
   <!-- ÉQUIPE -->
   <section id="e-equipe" class="hidden">
     <div class="sous" data-espace="equipe">
-      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="journee">Journée</button><button data-s="absences">Absences</button>
+      <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="journee">Journée</button><button data-s="absences">Absences</button><button data-s="messages">Messages</button>
     </div>
     <div data-vue="presences">
       <div class="carte hidden" id="blocVal">
@@ -141,6 +141,11 @@
       <div class="msg" id="mJr"></div>
       <div id="jrListe"></div>
       <p class="doux pp-regles">Ce que chacun a déclaré à la sortie. Plusieurs projets dans une demi-journée : temps partagé à parts égales, corrige les heures si besoin. Heures sup. : rien n'est payé ni compté sur un projet tant que la journée n'est pas validée. Le coût de main-d'œuvre par projet est recalculé chaque soir dans le Journal des commandes.</p>
+    </div>
+    <div data-vue="messages" class="hidden">
+      <div class="barre" style="justify-content:space-between"><span class="doux">Messages envoyés par l'équipe depuis leur app. Toute la Direction peut répondre.</span><button class="btn petit clair" id="msActu" type="button" aria-label="Actualiser"><i class="ti ti-refresh" aria-hidden="true"></i></button></div>
+      <div class="msg" id="mMs"></div>
+      <div id="msListe"><p class="vide">Chargement…</p></div>
     </div>
     <div data-vue="absences" class="hidden">
       <div class="carte">
@@ -359,12 +364,12 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=24"></script>
+<script src="assets/app.js?v=25"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {}, DERNIER = {};
-  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'journee', 'absences'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'journee', 'absences', 'messages'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
@@ -428,6 +433,7 @@
     if (sous === 'besoins' && D && !CH.R) chargerChiffrage();
     if (sous === 'personnel' && D) chargerPersonnel();
     if (sous === 'journee' && D) chargerJournee();
+    if (sous === 'messages' && D) chargerMessages();
     if (sous === 'paie' && D) chargerPaie();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
@@ -1120,6 +1126,7 @@
     var items = [];
     var maintenant = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' });
     if (D.aValider.length) items.push(['checklist', D.aValider.length + ' pointage(s) à vérifier', 'equipe', 'presences']);
+    if (D.messages) items.push(['message', D.messages + ' message(s) de l\'équipe sans réponse', 'equipe', 'messages']);
     var ouvriers = D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; });
     var sansPlan = ouvriers.filter(function (g) { return !g.planJ[0]; }).length;
     if (j.ouvre && sansPlan) items.push(['layout-list', 'Planning du jour : ' + sansPlan + ' ouvrier(s) sans travail prévu', 'equipe', 'planning']);
@@ -1473,6 +1480,41 @@
       $('jrTout').disabled = false; JR.data = r; afficherJournee(); msg($('mJr'), lignes.length + ' personne(s) validée(s).', 'ok');
     });
   });
+
+  /* ÉQUIPE > MESSAGES : messages de l'équipe, réponse visible dans leur app. */
+  function chargerMessages() {
+    appel('dirMessages', D.site, function (e) { msg($('mMs'), e, 'err'); }, afficherMessages);
+  }
+  function afficherMessages(r) {
+    var box = $('msListe'); box.innerHTML = '';
+    if (!r.messages.length) { box.appendChild(el('p', 'Aucun message pour le moment.', 'vide')); return; }
+    var sans = r.messages.filter(function (x) { return !x.reponse; });
+    D.messages = sans.length;
+    sans.concat(r.messages.filter(function (x) { return x.reponse; })).forEach(function (x) {
+      var it = el('div', '', 'item'), h = el('div', '', 'h');
+      h.appendChild(el('span', x.nom + ' · ' + x.date.slice(8, 10) + '/' + x.date.slice(5, 7) + ' ' + x.date.slice(11, 16)));
+      h.appendChild(tag(x.reponse ? 'Répondu' : 'Sans réponse', x.reponse ? 't-ok' : 't-or'));
+      it.appendChild(h); it.appendChild(el('p', x.message, 'msg-o'));
+      if (x.reponse) {
+        var rp = el('div', '', 'rep-o'); rp.appendChild(el('b', x.reponduPar.split(' ')[0] + ' :')); rp.appendChild(document.createTextNode(' ' + x.reponse)); it.appendChild(rp);
+      }
+      var ta = document.createElement('textarea'); ta.rows = 2; ta.maxLength = 1000; ta.className = 'ms-rep'; ta.placeholder = x.reponse ? 'Modifier la réponse' : 'Votre réponse'; ta.setAttribute('aria-label', 'Réponse à ' + x.nom);
+      var b = el('button', '', 'btn petit'); b.type = 'button'; b.appendChild(LM.icone('message')); b.appendChild(document.createTextNode(x.reponse ? 'Remplacer la réponse' : 'Répondre'));
+      var m = el('div', '', 'msg'), zone = el('div', '', 'ms-zone' + (x.reponse ? ' hidden' : ''));
+      zone.appendChild(ta); zone.appendChild(b); zone.appendChild(m); it.appendChild(zone);
+      if (x.reponse) { var mod = el('button', 'Modifier la réponse', 'lien'); mod.type = 'button'; mod.addEventListener('click', function () { zone.classList.remove('hidden'); mod.remove(); ta.value = x.reponse; ta.focus(); }); it.appendChild(mod); }
+      b.addEventListener('click', function () {
+        if (ta.value.trim().length < 2) return msg(m, 'Écris la réponse.', 'err');
+        b.disabled = true; msg(m, 'Envoi…', 'info');
+        appel('dirMessageRepondre', D.site, x.id, ta.value.trim(), function (e) { b.disabled = false; msg(m, e, 'err'); }, function (r2) {
+          afficherMessages(r2); msg($('mMs'), 'Réponse envoyée à ' + x.nom.split(' ')[0] + ' : il la verra dans son app.', 'ok'); setTimeout(function () { msg($('mMs'), ''); }, 6000);
+          remplirAccueil();
+        });
+      });
+      box.appendChild(it);
+    });
+  }
+  $('msActu').addEventListener('click', chargerMessages);
 
   function remplirValider() {
     var box = $('lVal'); box.innerHTML = ''; decisions = {};
