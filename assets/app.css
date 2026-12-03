@@ -342,3 +342,27 @@ textarea#msgTexte { width: 100%; box-sizing: border-box; font: inherit; font-siz
 .bandeau-apercu { position: sticky; top: 0; z-index: 8; background: var(--orange-pale); color: var(--orange); font-weight: 700; text-align: center; padding: 8px 12px; font-size: 14px; }
 .choix.choix-int { flex-wrap: wrap; }
 .choix.choix-int button { flex: 1 1 45%; }
+
+/* Choix du projet en deux temps (type, puis projet) */
+.choix-projet { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.choix-projet select { min-width: 0; margin: 0; }
+.choix-projet .cp-type { flex: 1 1 140px; }
+.choix-projet .cp-projet { flex: 2 1 220px; } /* passe sous le type quand la place manque : nom du projet lisible en entier */
+.travail-demi .choix-projet + .choix-projet { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--trait); }
+.jr-ligne .choix-projet { flex: 1; min-width: 0; }
+#tPlan .choix-projet { min-width: 150px; }
+
+/* Correction d'un pointage : fenêtre par-dessus l'écran (bas de l'écran sur téléphone) */
+.feuille-corr { position: fixed; inset: 0; z-index: 60; background: rgba(20, 26, 34, .45); display: flex; align-items: flex-end; justify-content: center; }
+.feuille-corr .fc-boite { background: var(--papier); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0, 0, 0, .18); }
+.feuille-corr h2 { margin-top: 0; }
+.feuille-corr .barre { margin-top: 14px; }
+@media (min-width: 700px) { .feuille-corr { align-items: center; } .feuille-corr .fc-boite { border-radius: 16px; } }
+body.fige { overflow: hidden; }
+
+/* Android : marge de secours sous la barre du bas (Réglages > Mon compte) */
+@media (max-width: 899px) {
+  body.dir.marge-bas { padding-bottom: calc(122px + env(safe-area-inset-bottom)); }
+  body.dir.marge-bas .espaces { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
+}

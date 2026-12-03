@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<script>/* Android : pas de viewport-fit=cover (voir plus bas, barre du bas) */
+if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('meta[name="viewport"]'); mv.setAttribute('content', mv.getAttribute('content').replace(/,\s*viewport-fit=cover/, '')); }</script>
 <meta name="theme-color" content="#faf6ef">
 <title>LaMano · Direction</title>
 <link rel="icon" href="assets/icone.png">
@@ -11,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=27">
-<link rel="stylesheet" href="assets/app.css?v=27">
+<link rel="stylesheet" href="assets/icones.css?v=28">
+<link rel="stylesheet" href="assets/app.css?v=28">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -108,15 +110,21 @@
           <button class="btn clair petit" id="hMois">Ce mois</button>
         </div>
         <div class="defile"><table class="histo"><thead id="hTete"></thead><tbody id="hCorps"></tbody></table></div>
-        <p class="doux">Heure d'arrivée · heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touchez une case pour le détail et le travail du jour.</p>
+        <p class="doux">Heure d'arrivée, heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touche une case pour le détail, et pour corriger l'heure ou justifier un retard (31 derniers jours).</p>
         <div class="msg" id="mHisto"></div>
+      </div>
+      <div class="carte" style="max-width:640px">
+        <h2>Rapport du mois</h2>
+        <p class="doux">Un fichier Google Sheets par mois dans le Drive (dossier « Rapports de présence ») : résumé par personne, pointages, travail déclaré, absences. Sans les salaires. Il se crée tout seul le 1er du mois ; ce bouton le refait à la demande.</p>
+        <div class="barre"><select id="rmMois"></select><button class="btn petit" id="rmFaire" type="button"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>Créer le rapport</button></div>
+        <div class="msg" id="mRm"></div>
       </div>
     </div>
     <div data-vue="planning" class="hidden">
       <div class="carte">
         <div class="barre">
           <button class="btn clair petit" id="commeHier"><i class="ti ti-copy" aria-hidden="true"></i>Comme hier</button>
-          <select id="toutSur"></select>
+          <span id="toutSur"></span>
           <button class="btn clair petit" id="appliquerTous">Tout le monde sur ce travail</button>
         </div>
         <div class="defile"><table><thead><tr><th>Nom</th><th id="thM">Matin</th><th id="thA">Après-midi</th></tr></thead><tbody id="tPlan"></tbody></table></div>
@@ -127,7 +135,7 @@
         <h2>Heures sup. demandées aujourd'hui</h2>
         <div class="grille">
           <div><label for="hsPers">Personne</label><select id="hsPers"></select></div>
-          <div><label for="hsProjet">Projet</label><select id="hsProjet"></select></div>
+          <div><label>Projet</label><span id="hsProjet"></span></div>
           <div><label for="hsHeures">Heures</label><input id="hsHeures" inputmode="decimal" autocomplete="off" placeholder="2"></div>
           <div><label class="coche-l"><input type="checkbox" id="hsFact"> À facturer au client</label></div>
         </div>
@@ -371,6 +379,11 @@
         <button class="btn clair" id="deconnexion" style="max-width:360px"><i class="ti ti-logout" aria-hidden="true"></i>Retirer mon nom de ce téléphone</button>
       </div>
       <div class="carte" style="max-width:640px">
+        <h2>Affichage sur ce téléphone</h2>
+        <label class="coche-l"><input type="checkbox" id="margeBas"> Remonter la barre du bas (si elle passe sous les boutons du téléphone)</label>
+        <p class="doux pp-aide">Réglage gardé sur ce téléphone seulement.</p>
+      </div>
+      <div class="carte" style="max-width:640px">
         <h2>Version de l'app</h2>
         <p class="doux">Version installée : <b id="versionApp"></b><br>Script : <span id="versionScript"></span></p>
         <button class="btn clair" id="verifMaj" style="max-width:360px"><i class="ti ti-refresh" aria-hidden="true"></i>Vérifier les mises à jour</button>
@@ -379,7 +392,24 @@
     </div>
   </section>
 </main>
-<script src="assets/app.js?v=27"></script>
+<div id="corr" class="feuille-corr hidden" role="dialog" aria-modal="true" aria-labelledby="corrTitre">
+  <div class="fc-boite">
+    <h2 id="corrTitre">Corriger le pointage</h2>
+    <p id="corrQui" class="doux"></p>
+    <div class="grille">
+      <div><label for="corrDate">Jour</label><input type="date" id="corrDate"></div>
+      <div><label for="corrArr">Arrivée</label><input type="time" id="corrArr"></div>
+      <div><label for="corrSor">Sortie</label><input type="time" id="corrSor"></div>
+    </div>
+    <label class="coche-l"><input type="checkbox" id="corrJust"> Retard justifié (ne compte pas)</label>
+    <label class="coche-l"><input type="checkbox" id="corrAnnArr"> Annuler l'arrivée (pointée par erreur)</label>
+    <label class="coche-l"><input type="checkbox" id="corrAnnSor"> Annuler la sortie (pointée par erreur)</label>
+    <label for="corrMotif">Motif</label><input id="corrMotif" autocomplete="off" placeholder="Ex. bouchon signalé, oubli de pointer, téléphone en panne">
+    <div class="barre"><button class="btn" id="corrOk" type="button">Enregistrer</button><button class="btn clair" id="corrNon" type="button">Fermer</button></div>
+    <div class="msg" id="mCorr"></div>
+  </div>
+</div>
+<script src="assets/app.js?v=28"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -412,8 +442,23 @@
   function aujourdhuiKin() { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Kinshasa' }); } catch (e) { return ''; } }
   function hasard() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
-  // Android, app ajoutée à l'écran d'accueil : la barre du bas pouvait passer sous la barre système. On la recale
-  // sur la zone vraiment visible, et on la cache pendant que le clavier est ouvert.
+  // Android, app ajoutée à l'écran d'accueil : la barre du bas passait sous les boutons du téléphone.
+  // 1) Sur Android, pas de « viewport-fit=cover » : Chrome dessine alors la page sous la barre système et certains
+  //    téléphones ne donnent pas la hauteur de cette barre (env(safe-area-inset-bottom) = 0). Sans « cover », la page
+  //    s'arrête au-dessus des boutons. iPhone : inchangé.
+  // 2) Réglages > Mon compte > « Remonter la barre du bas » : marge en plus, gardée sur le téléphone.
+  // 3) La barre est recalée sur la zone vraiment visible, et cachée pendant que le clavier est ouvert.
+  (function () {
+    if (/Android/i.test(navigator.userAgent)) {
+      var mv = document.querySelector('meta[name="viewport"]');
+      if (mv) mv.setAttribute('content', mv.getAttribute('content').replace(/,\s*viewport-fit=cover/, ''));
+      document.documentElement.classList.add('android');
+    }
+    var cb = $('margeBas'), cle = 'lamano_marge_bas';
+    function marge(on) { document.body.classList.toggle('marge-bas', on); }
+    marge(LM.lire(cle) === '1'); cb.checked = LM.lire(cle) === '1';
+    cb.addEventListener('change', function () { LM.garder(cle, cb.checked ? '1' : ''); marge(cb.checked); });
+  })();
   (function () {
     var vv = window.visualViewport, nav = $('nav');
     if (!vv) return;
@@ -1253,12 +1298,14 @@
           else if (h.jours[i] <= auj) td = el('td', 'Non pointé', 'c-err');
           else td = el('td', '');
           td.style.cursor = 'pointer';
-          (function (c, jour, nom) {
+          (function (c, jour, nom, mat) {
             td.addEventListener('click', function () {
               var dt = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-              msg($('mHisto'), nom + ' · ' + dt + ' : ' + (c.journee ? 'présent (marqué sans heure par la direction)' : c.arrivee ? 'arrivée ' + c.arrivee + (c.retard ? ' (retard ' + c.retard + ' min)' : '') + ', sortie ' + (c.sortie || 'non pointée') : (c.absence || 'pas de pointage')) + '. Travail : ' + (c.travail || 'non renseigné') + '.', 'info');
+              var txt = nom + ' · ' + dt + ' : ' + (c.journee ? 'présent (marqué sans heure par la direction)' : c.arrivee ? 'arrivée ' + c.arrivee + (c.retard ? ' (retard ' + c.retard + ' min)' : '') + ', sortie ' + (c.sortie || 'non pointée') : (c.absence || 'pas de pointage')) + '. Travail : ' + (c.travail || 'non renseigné') + '.';
+              if (jour > auj || jour < iso(new Date(Date.now() - 31 * 86400000))) return msg($('mHisto'), txt, 'info');
+              ouvrirCorr({ matricule: mat, nom: nom, date: jour, arrivee: c.journee ? '' : c.arrivee, sortie: c.sortie, retard: c.retard, justifier: !!c.retard, info: txt }, historique);
             });
-          })(c, h.jours[i], l.nom);
+          })(c, h.jours[i], l.nom, l.matricule);
           r.appendChild(td);
         });
         [l.presents, l.retards, l.absents].forEach(function (n) { r.appendChild(el('td', String(n))); });
@@ -1268,16 +1315,29 @@
     });
   }
 
-  function optionsProjets(sel, valeur) {
-    sel.innerHTML = '';
-    sel.appendChild(new Option('—', ''));
-    var g = {};
-    D.projets.forEach(function (p) {
-      if (!g[p.groupe]) { g[p.groupe] = document.createElement('optgroup'); g[p.groupe].label = p.groupe; sel.appendChild(g[p.groupe]); }
-      g[p.groupe].appendChild(new Option(p.valeur, p.valeur));
+  // Rapport du mois (Drive) : liste des 6 derniers mois, le mois écoulé par défaut.
+  (function () {
+    var s = $('rmMois'), a = new Date();
+    for (var k = 0; k < 6; k++) {
+      var d = new Date(a.getFullYear(), a.getMonth() - k, 1), m = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+      s.appendChild(new Option(d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) + (k === 0 ? ' (en cours)' : ''), m));
+    }
+    s.selectedIndex = 1;
+    $('rmFaire').addEventListener('click', function () {
+      var b = $('rmFaire'); b.disabled = true; msg($('mRm'), 'Création du fichier… (environ 20 s)', 'info');
+      appel('dirRapportMois', D.site, s.value, function (e) { b.disabled = false; msg($('mRm'), e, 'err'); }, function (r) {
+        b.disabled = false; var m = $('mRm'); msg(m, 'Rapport ' + r.mois + ' rangé dans le Drive. ', 'ok');
+        var l = el('a', 'Ouvrir le fichier'); l.href = r.url; l.target = '_blank'; l.rel = 'noopener'; m.appendChild(l);
+      });
     });
-    if (valeur && !Array.prototype.some.call(sel.options, function (o) { return o.value === valeur; })) sel.appendChild(new Option(valeur, valeur));
-    sel.value = valeur || '';
+  })();
+
+  // Choix du projet en deux temps (type puis projet) : voir LM.choixProjet.
+  function choixP(valeur) { return LM.choixProjet(D.projets, valeur, { vide: '—' }); }
+  // Remplace le contenu d'un emplacement fixe (#toutSur, #hsProjet) par un choix de projet qui garde le même id.
+  function poserChoix(id, valeur) {
+    var ancien = $(id), c = choixP(valeur); c.id = id;
+    ancien.parentNode.replaceChild(c, ancien); return c;
   }
 
   function remplirJour() {
@@ -1311,12 +1371,10 @@
         });
         tdB.appendChild(bp);
       }
-      if (g.retard) {
-        var b = el('button', 'Justifier', 'btn clair petit');
+      if (g.arrivee || g.sortie || g.role !== 'DIRECTION') {
+        var b = el('button', g.retard ? 'Justifier / corriger' : 'Corriger', 'btn clair petit');
         b.addEventListener('click', function () {
-          var m = window.prompt('Motif du retard justifié pour ' + g.nom + ' :');
-          if (!m) return;
-          appel('dirJustifierRetard', D.site, g.matricule, D.jour.date, m, function (e) { msg($('mJour'), e, 'err'); }, function () { msg($('mJour'), 'Retard justifié.', 'ok'); charger(true); });
+          ouvrirCorr({ matricule: g.matricule, nom: g.nom, date: D.jour.date, arrivee: g.journee ? '' : g.arrivee, sortie: g.sortie, retard: g.retard, justifier: !!g.retard }, function () { charger(true); });
         });
         tdB.appendChild(b);
       }
@@ -1334,6 +1392,51 @@
     });
   }
 
+  /* Correction d'un pointage (Présences et Historique) : heures, retard justifié, annulation. 31 jours. */
+  var CORR = null;
+  function ouvrirCorr(o, apres) {
+    CORR = { o: o, apres: apres };
+    $('corrQui').textContent = o.info || (o.nom + (o.arrivee || o.sortie ? ' · arrivée ' + (o.arrivee || '?') + ', sortie ' + (o.sortie || 'non pointée') : ' · pas de pointage ce jour') + (o.retard ? ' · retard ' + o.retard + ' min' : ''));
+    $('corrDate').value = o.date; $('corrDate').max = iso(new Date()); $('corrDate').min = iso(new Date(Date.now() - 31 * 86400000));
+    $('corrArr').value = o.arrivee && /^\d{1,2}:\d{2}$/.test(o.arrivee) ? ('0' + o.arrivee).slice(-5) : '';
+    $('corrSor').value = o.sortie && /^\d{1,2}:\d{2}$/.test(o.sortie) ? ('0' + o.sortie).slice(-5) : '';
+    $('corrJust').checked = !!o.justifier; $('corrAnnArr').checked = false; $('corrAnnSor').checked = false;
+    $('corrMotif').value = ''; msg($('mCorr'), '');
+    $('corrTitre').textContent = 'Corriger : ' + o.nom.split(' ')[0];
+    $('corr').classList.remove('hidden'); document.body.classList.add('fige');
+    setTimeout(function () { $('corrMotif').focus(); }, 50);
+  }
+  function fermerCorr() { $('corr').classList.add('hidden'); document.body.classList.remove('fige'); CORR = null; }
+  $('corrNon').addEventListener('click', fermerCorr);
+  $('corr').addEventListener('click', function (e) { if (e.target === $('corr')) fermerCorr(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && CORR) fermerCorr(); });
+  $('corrDate').addEventListener('change', function () {
+    if (!CORR || $('corrDate').value === CORR.o.date) return;
+    // Autre jour : heures actuelles inconnues ici, on part de cases vides (vide = inchangé).
+    $('corrArr').value = ''; $('corrSor').value = ''; $('corrJust').checked = false;
+    $('corrQui').textContent = CORR.o.nom + ' · autre jour : laisse vide ce qui ne change pas (heures visibles dans Historique).';
+  });
+  $('corrOk').addEventListener('click', function () {
+    if (!CORR) return;
+    var o = CORR.o, memeJour = $('corrDate').value === o.date;
+    var c = { date: $('corrDate').value, matricule: o.matricule, motif: $('corrMotif').value.trim(), justifier: $('corrJust').checked, annuler: [] };
+    if ($('corrAnnArr').checked) c.annuler.push('Arrivée');
+    if ($('corrAnnSor').checked) c.annuler.push('Sortie');
+    // On n'envoie une heure que si elle a changé (vide = inchangé).
+    var a = $('corrArr').value, s = $('corrSor').value;
+    c.arrivee = a && !(memeJour && ('0' + (o.arrivee || '')).slice(-5) === a) ? a : '';
+    c.sortie = s && !(memeJour && ('0' + (o.sortie || '')).slice(-5) === s) ? s : '';
+    if (!c.motif) return msg($('mCorr'), 'Indique le motif (il reste dans la feuille).', 'err');
+    $('corrOk').disabled = true; msg($('mCorr'), 'Enregistrement…', 'info');
+    appel('dirCorrigerPointage', D.site, c, function (e) { $('corrOk').disabled = false; msg($('mCorr'), e, 'err'); }, function (r) {
+      $('corrOk').disabled = false;
+      if (!r.ok) return msg($('mCorr'), r.msg, 'err');
+      var fin = CORR.apres; fermerCorr();
+      msg($('mJour'), r.msg, 'ok'); if ($('mHisto')) msg($('mHisto'), r.msg, 'ok');
+      if (fin) fin();
+    });
+  });
+
   function remplirPlanning() {
     var demi = D.jour.demi, t = $('tPlan'); t.innerHTML = '';
     $('thA').classList.toggle('hidden', demi.length < 2);
@@ -1344,21 +1447,21 @@
       if (g.hsJ) { td.appendChild(el('br')); td.appendChild(tag('HS ' + String(g.hsJ.heures).replace('.', ',') + ' h', 't-or')); }
       tr.appendChild(td);
       demi.forEach(function (d, i) {
-        var c = el('td'), s = el('select'); s.dataset.demi = d;
-        optionsProjets(s, g.planJ[i]); c.appendChild(s);
+        var c = el('td'), s = choixP(g.planJ[i]); s.dataset.demi = d;
+        c.appendChild(s);
         if (g.confJ[i] && g.confJ[i] !== g.planJ[i]) c.appendChild(el('div', 'Déclaré : ' + g.confJ[i], 'doux'));
         tr.appendChild(c);
       });
       t.appendChild(tr);
     });
-    optionsProjets($('toutSur'), '');
+    poserChoix('toutSur', '');
     remplirHs();
   }
   function remplirHs() {
     var s = $('hsPers'), v = s.value; s.innerHTML = '';
     D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; }).forEach(function (g) { s.appendChild(new Option(g.nom, g.matricule)); });
     if (v) s.value = v;
-    if (!$('hsProjet').options.length) optionsProjets($('hsProjet'), '');
+    if (!$('hsProjet').classList.contains('choix-projet')) poserChoix('hsProjet', '');
     var box = $('hsListe'); box.innerHTML = '';
     D.gens.filter(function (g) { return g.hsJ; }).forEach(function (g) {
       var it = el('div', '', 'item'), h = el('div', '', 'h');
@@ -1383,22 +1486,22 @@
   $('commeHier').addEventListener('click', function () {
     D.gens.forEach(function (g) {
       var tr = document.querySelector('#tPlan tr[data-m="' + g.matricule + '"]'); if (!tr) return;
-      tr.querySelectorAll('select').forEach(function (s) {
+      tr.querySelectorAll('.choix-projet').forEach(function (s) {
         var v = g.planH[s.dataset.demi === 'Matin' ? 0 : 1] || g.planH[0];
-        if (v && v !== 'Autre (à attribuer)') optionsProjets(s, v);
+        if (v && v !== 'Autre (à attribuer)') s.value = v;
       });
     });
     msg($('mPlan'), 'Planning d\'hier recopié. Vérifiez puis enregistrez.', 'info');
   });
   $('appliquerTous').addEventListener('click', function () {
     var v = $('toutSur').value; if (!v) return;
-    document.querySelectorAll('#tPlan select').forEach(function (s) { optionsProjets(s, v); });
+    document.querySelectorAll('#tPlan .choix-projet').forEach(function (s) { s.value = v; });
   });
   $('enrPlan').addEventListener('click', function () {
     var lignes = [];
     document.querySelectorAll('#tPlan tr').forEach(function (tr) {
       var l = { matricule: tr.dataset.m, demi: {} };
-      tr.querySelectorAll('select').forEach(function (s) { l.demi[s.dataset.demi] = s.value; });
+      tr.querySelectorAll('.choix-projet').forEach(function (s) { l.demi[s.dataset.demi] = s.value; });
       lignes.push(l);
     });
     $('enrPlan').disabled = true; msg($('mPlan'), 'Enregistrement…', 'info');
@@ -1438,7 +1541,7 @@
   }
   // Heures sup. proposées : celles déjà retenues, sinon le plus petit entre demandé et pointé (demandé si pas de sortie).
   function hsDefaut(g) { var hs = g.hs; return hs.hRetenues !== '' ? hs.hRetenues : (hs.hPrevues ? (g.sortie ? Math.min(hs.hPrevues, hs.hMesurees || 0) : hs.hPrevues) : (hs.hMesurees || 0)); }
-  function selProjet(v) { var s = document.createElement('select'); optionsProjets(s, v); return s; }
+  function selProjet(v) { return choixP(v); }
   function carteJour(g) {
     if (g.absent) {
       var it = el('div', '', 'item'), h = el('div', '', 'h'); h.appendChild(el('span', g.nom)); h.appendChild(tag(g.absence, 't-gr')); it.appendChild(h); return it;
