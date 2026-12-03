@@ -366,3 +366,13 @@ body.fige { overflow: hidden; }
   body.dir.marge-bas { padding-bottom: calc(122px + env(safe-area-inset-bottom)); }
   body.dir.marge-bas .espaces { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
 }
+
+/* Planning : plusieurs projets par demi-journée ; paie : jours et remise en francs */
+.plan-cellule .choix-projet + .choix-projet { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--trait); }
+.plan-cellule .lien { padding: 4px 0 0; font-size: 14px; }
+.pp-remise { margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; background: var(--vert-pale); color: var(--vert); font-size: 14px; font-weight: 700; }
+.pp-jours { margin-top: 12px; border-top: 1px solid var(--trait); padding-top: 4px; }
+.pp-jours h3 { font: 600 16px var(--serif); margin: 8px 0 6px; }
+.pp-jour .barre { margin: 6px 0 2px; }
+.pp-jour .h span:first-child { font-size: 15px; }
+.pp-jour .h { align-items: flex-start; gap: 10px; } .pp-jour .tag { white-space: nowrap; flex: none; }

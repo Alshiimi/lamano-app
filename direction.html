@@ -13,8 +13,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=28">
-<link rel="stylesheet" href="assets/app.css?v=28">
+<link rel="stylesheet" href="assets/icones.css?v=29">
+<link rel="stylesheet" href="assets/app.css?v=29">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -110,7 +110,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
           <button class="btn clair petit" id="hMois">Ce mois</button>
         </div>
         <div class="defile"><table class="histo"><thead id="hTete"></thead><tbody id="hCorps"></tbody></table></div>
-        <p class="doux">Heure d'arrivée, heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touche une case pour le détail, et pour corriger l'heure ou justifier un retard (31 derniers jours).</p>
+        <p class="doux">Heure d'arrivée, heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touche une case pour le détail, et pour corriger l'heure ou justifier un retard (2 derniers mois).</p>
         <div class="msg" id="mHisto"></div>
       </div>
       <div class="carte" style="max-width:640px">
@@ -128,6 +128,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
           <button class="btn clair petit" id="appliquerTous">Tout le monde sur ce travail</button>
         </div>
         <div class="defile"><table><thead><tr><th>Nom</th><th id="thM">Matin</th><th id="thA">Après-midi</th></tr></thead><tbody id="tPlan"></tbody></table></div>
+        <p class="doux pp-aide">« + projet » : jusqu'à 3 projets dans la même demi-journée, temps partagé à parts égales (corrigible dans Journée).</p>
         <button class="btn" id="enrPlan" style="max-width:360px">Enregistrer le planning</button>
         <div class="msg" id="mPlan"></div>
       </div>
@@ -324,7 +325,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <div class="carte releve" id="ppReleve"><div class="releve-haut"><span class="doux">Chargement…</span></div></div>
       <div class="msg" id="mPaie"></div>
       <div id="ppListe"></div>
-      <p class="doux pp-regles">Brouillon : recalculé à chaque « Recalculer », prime, avance, heures sup. et note gardées. Validé : figé, fiche de paie créée dans le Drive. Payé : quand toute l'équipe est payée, un seul bon de caisse « Salaires atelier » est enregistré pour le total. Heures sup. : tranches de 30 min après l'horaire, payées au taux horaire du référentiel (salaire ÷ heures standard du mois).</p>
+      <p class="doux pp-regles">Brouillon : recalculé à chaque ouverture de cet écran (absences, certificats et pointages corrigés pris en compte), prime, avance, heures sup. et note gardées. « Voir les jours » : décider jour par jour (retard justifié, présent, absence autorisée, certificat reçu). Validé : figé, fiche de paie créée dans le Drive, part en francs fixée au taux moyen des changes. Net arrondi au dollar supérieur ; en espèces, les dollars par coupures de 5 $ et le reste en francs. Payé : quand toute l'équipe est payée, bons de caisse « Salaires atelier » enregistrés (dollars, et francs s'il y en a). Heures sup. : tranches de 30 min après l'horaire, au taux horaire du référentiel, arrondies au dollar supérieur.</p>
     </div>
   </section>
 
@@ -409,7 +410,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=28"></script>
+<script src="assets/app.js?v=29"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -587,6 +588,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var lignesR = [['Entrées de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '+' + argent$(r.totaux.entree) + ' $', 'c-ok'], ['Sorties de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '−' + argent$(r.totaux.sortie) + ' $', 'c-rouge']];
       if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf)) lignesR.push(['Mouvements CDF du mois', '+' + argent$(r.totaux.entreeCdf) + ' / −' + argent$(r.totaux.sortieCdf) + ' FC', '']);
       if (mois !== moisCourant() && r.soldeFin !== null) lignesR.push(['Solde à la fin du mois', argent$(r.soldeFin) + ' $', '']);
+      if (r.tauxMoyen) lignesR.push(['Taux moyen des changes (30 derniers jours)', argent$(r.tauxMoyen) + ' FC pour 1 $', '']);
       lignesR.forEach(function (x) { var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', x[0])); l.appendChild(el('b', x[1], x[2])); c.appendChild(l); });
       var box = $('caListe'); box.innerHTML = '';
       if (!r.lignes.length) { box.appendChild(el('p', 'Aucune opération en ' + r.nomMois + '.', 'vide')); return; }
@@ -1057,7 +1059,9 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     $('bnIDonne').inputMode = g === 'cdf-usd' ? 'numeric' : 'decimal'; $('bnIRecu').inputMode = g === 'cdf-usd' ? 'decimal' : 'numeric';
     var mv = bnNombre($('bnIMontant').value, false), d = bnNombre($('bnIDonne').value, g === 'cdf-usd'), r = bnNombre($('bnIRecu').value, g === 'usd-cdf');
     var usd = g === 'usd-cdf' ? d : r, cdf = g === 'usd-cdf' ? r : d, taux = ch && usd > 0 && cdf > 0 ? Math.round(cdf / usd) : 0;
-    $('bnITaux').textContent = taux ? 'Taux : ' + argent$(taux) + ' FC pour 1 $' + (taux < 1500 || taux > 4500 ? '. Vérifie, ce taux semble anormal.' : '.') : '';
+    var moy = p && p.tauxMoyen ? p.tauxMoyen : 0;
+    $('bnITaux').textContent = taux ? 'Taux : ' + argent$(taux) + ' FC pour 1 $' + (taux < 1500 || taux > 4500 ? '. Vérifie, ce taux semble anormal.' : moy && Math.abs(taux - moy) / moy > 0.05 ? ' (moyenne des 30 derniers jours : ' + argent$(moy) + '). Vérifie le montant.' : ' (moyenne des 30 derniers jours : ' + argent$(moy || taux) + ').')
+      : (ch && moy ? 'Taux moyen des 30 derniers jours : ' + argent$(moy) + ' FC pour 1 $.' : '');
     var pret = p && !BN.envoi && ((vir && mv >= 1) || (ch && d > 0 && r > 0));
     $('bnGo').disabled = !pret;
     $('bnGoTxt').textContent = BN.envoi ? 'Enregistrement…' : !g ? 'Choisis le mouvement interne'
@@ -1302,7 +1306,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
             td.addEventListener('click', function () {
               var dt = new Date(jour + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
               var txt = nom + ' · ' + dt + ' : ' + (c.journee ? 'présent (marqué sans heure par la direction)' : c.arrivee ? 'arrivée ' + c.arrivee + (c.retard ? ' (retard ' + c.retard + ' min)' : '') + ', sortie ' + (c.sortie || 'non pointée') : (c.absence || 'pas de pointage')) + '. Travail : ' + (c.travail || 'non renseigné') + '.';
-              if (jour > auj || jour < iso(new Date(Date.now() - 31 * 86400000))) return msg($('mHisto'), txt, 'info');
+              if (jour > auj || jour < iso(new Date(Date.now() - 62 * 86400000))) return msg($('mHisto'), txt, 'info');
               ouvrirCorr({ matricule: mat, nom: nom, date: jour, arrivee: c.journee ? '' : c.arrivee, sortie: c.sortie, retard: c.retard, justifier: !!c.retard, info: txt }, historique);
             });
           })(c, h.jours[i], l.nom, l.matricule);
@@ -1397,7 +1401,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   function ouvrirCorr(o, apres) {
     CORR = { o: o, apres: apres };
     $('corrQui').textContent = o.info || (o.nom + (o.arrivee || o.sortie ? ' · arrivée ' + (o.arrivee || '?') + ', sortie ' + (o.sortie || 'non pointée') : ' · pas de pointage ce jour') + (o.retard ? ' · retard ' + o.retard + ' min' : ''));
-    $('corrDate').value = o.date; $('corrDate').max = iso(new Date()); $('corrDate').min = iso(new Date(Date.now() - 31 * 86400000));
+    $('corrDate').value = o.date; $('corrDate').max = iso(new Date()); $('corrDate').min = iso(new Date(Date.now() - 62 * 86400000));
     $('corrArr').value = o.arrivee && /^\d{1,2}:\d{2}$/.test(o.arrivee) ? ('0' + o.arrivee).slice(-5) : '';
     $('corrSor').value = o.sortie && /^\d{1,2}:\d{2}$/.test(o.sortie) ? ('0' + o.sortie).slice(-5) : '';
     $('corrJust').checked = !!o.justifier; $('corrAnnArr').checked = false; $('corrAnnSor').checked = false;
@@ -1437,6 +1441,25 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     });
   });
 
+  // Case du planning : 1 à 3 projets pour la demi-journée (« A + B », temps partagé à parts égales).
+  function cellulePlan(demi, valeur) {
+    var td = el('td'), zone = el('div', '', 'plan-cellule'); zone.dataset.demi = demi; td.appendChild(zone);
+    var plus = el('button', '+ projet', 'lien'); plus.type = 'button'; zone.appendChild(plus);
+    function ajouter(v) { var c = choixP(v); zone.insertBefore(c, plus); plus.classList.toggle('hidden', zone.querySelectorAll('.choix-projet').length >= 3); return c; }
+    plus.addEventListener('click', function () { ajouter('').focus(); });
+    zone.poser = function (v) {
+      zone.querySelectorAll('.choix-projet').forEach(function (x) { x.remove(); });
+      var vals = String(v || '').split(' + ').filter(Boolean);
+      (vals.length ? vals : ['']).forEach(ajouter);
+    };
+    zone.valeur = function () {
+      var out = [];
+      zone.querySelectorAll('.choix-projet').forEach(function (x) { if (x.value && out.indexOf(x.value) < 0) out.push(x.value); });
+      return out.join(' + ');
+    };
+    zone.poser(valeur);
+    return td;
+  }
   function remplirPlanning() {
     var demi = D.jour.demi, t = $('tPlan'); t.innerHTML = '';
     $('thA').classList.toggle('hidden', demi.length < 2);
@@ -1447,8 +1470,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       if (g.hsJ) { td.appendChild(el('br')); td.appendChild(tag('HS ' + String(g.hsJ.heures).replace('.', ',') + ' h', 't-or')); }
       tr.appendChild(td);
       demi.forEach(function (d, i) {
-        var c = el('td'), s = choixP(g.planJ[i]); s.dataset.demi = d;
-        c.appendChild(s);
+        var c = cellulePlan(d, g.planJ[i]);
         if (g.confJ[i] && g.confJ[i] !== g.planJ[i]) c.appendChild(el('div', 'Déclaré : ' + g.confJ[i], 'doux'));
         tr.appendChild(c);
       });
@@ -1486,22 +1508,22 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   $('commeHier').addEventListener('click', function () {
     D.gens.forEach(function (g) {
       var tr = document.querySelector('#tPlan tr[data-m="' + g.matricule + '"]'); if (!tr) return;
-      tr.querySelectorAll('.choix-projet').forEach(function (s) {
-        var v = g.planH[s.dataset.demi === 'Matin' ? 0 : 1] || g.planH[0];
-        if (v && v !== 'Autre (à attribuer)') s.value = v;
+      tr.querySelectorAll('.plan-cellule').forEach(function (z) {
+        var v = g.planH[z.dataset.demi === 'Matin' ? 0 : 1] || g.planH[0];
+        if (v && v !== 'Autre (à attribuer)') z.poser(v);
       });
     });
     msg($('mPlan'), 'Planning d\'hier recopié. Vérifiez puis enregistrez.', 'info');
   });
   $('appliquerTous').addEventListener('click', function () {
     var v = $('toutSur').value; if (!v) return;
-    document.querySelectorAll('#tPlan .choix-projet').forEach(function (s) { s.value = v; });
+    document.querySelectorAll('#tPlan .plan-cellule').forEach(function (z) { z.poser(v); });
   });
   $('enrPlan').addEventListener('click', function () {
     var lignes = [];
     document.querySelectorAll('#tPlan tr').forEach(function (tr) {
       var l = { matricule: tr.dataset.m, demi: {} };
-      tr.querySelectorAll('.choix-projet').forEach(function (s) { l.demi[s.dataset.demi] = s.value; });
+      tr.querySelectorAll('.plan-cellule').forEach(function (z) { l.demi[z.dataset.demi] = z.valeur(); });
       lignes.push(l);
     });
     $('enrPlan').disabled = true; msg($('mPlan'), 'Enregistrement…', 'info');
@@ -1812,7 +1834,13 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     s.selectedIndex = a.getDate() <= 10 ? 1 : 0;
   }
   /* ARGENT > PAIE : une carte par employé, prime / avance / heures sup., valider (fiche PDF), payé, bon de caisse unique. */
-  var PP = { data: null, ouvert: '' };
+  var PP = { data: null, ouvert: '', jours: {} };
+  // Remise en espèces : dollars par coupures de 5 $, le reste en francs (arrondi aux 500 CDF supérieurs). Même règle que le script.
+  function ppRemise(net, taux) {
+    var usd = Math.floor(net / 5 + 1e-9) * 5, reste = Math.round((net - usd) * 100) / 100;
+    return { usd: usd, cdf: reste > 0 && taux ? Math.ceil(reste * taux / 500) * 500 : 0 };
+  }
+  function cdfTxt(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' CDF'; }
   function ppNet(x) { return argent$(x) + ' $'; }
   function chargerPaie() {
     var mois = $('ppMois').value; if (!mois) return;
@@ -1839,6 +1867,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', x[0])); l.appendChild(el('b', String(x[1]))); rel.appendChild(l);
     });
     if (r.bon) { var lb = el('div', '', 'releve-ligne'); lb.appendChild(el('span', 'Bon de caisse « Salaires atelier »')); lb.appendChild(el('b', r.bon, 'c-ok')); rel.appendChild(lb); }
+    if (r.taux) { var lt = el('div', '', 'releve-ligne'); lt.appendChild(el('span', 'Taux moyen des changes (30 j), pour la part en francs')); lt.appendChild(el('b', cdfTxt(r.taux) + ' pour 1 $')); rel.appendChild(lt); }
     var box = $('ppListe'); box.innerHTML = '';
     if (!r.lignes.length) {
       var v = el('div', '', 'carte');
@@ -1873,6 +1902,53 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
      ['Prime', l.prime ? '+ ' + ppNet(l.prime) : '0'], ['Avance', l.avance ? '− ' + ppNet(l.avance) : '0'], ['Net à payer', ppNet(l.net)]]
       .forEach(function (x) { dl.appendChild(el('dt', x[0])); dl.appendChild(el('dd', x[1])); });
     det.appendChild(dl);
+    // Ce qu'on remet en espèces : dollars par coupures de 5 $ + reste en francs.
+    var rm = l.remisUsd !== '' ? { usd: l.remisUsd, cdf: l.remisCdf, taux: l.tauxCdf } : (PP.data.taux ? ppRemise(l.net, PP.data.taux) : null);
+    if (rm && rm.cdf) det.appendChild(el('p', (l.statut === 'Payé' ? 'Remis' : 'À remettre en espèces') + ' : ' + argent$(rm.usd) + ' $ + ' + cdfTxt(rm.cdf) + ' (' + argent$(l.net - rm.usd) + ' $ au taux de ' + cdfTxt(rm.taux || PP.data.taux) + ')' + (l.remisUsd === '' ? ', taux fixé à la validation.' : '.'), 'pp-remise'));
+    // Jours : retards, sorties manquantes, absences, jours non pointés, avec la décision possible pour chacun.
+    var zj = el('div', '', 'pp-jours'); det.appendChild(zj);
+    function joursAfficher(liste) {
+      zj.innerHTML = '';
+      zj.appendChild(el('h3', 'Jours à regarder'));
+      if (!liste.length) { zj.appendChild(el('p', 'Rien à signaler : tous les jours sont normaux.', 'doux')); return; }
+      var modif = l.statut === 'Brouillon', mj = el('div', '', 'msg');
+      var motif = document.createElement('input'); motif.autocomplete = 'off'; motif.placeholder = 'Motif (facultatif), ex. certificat apporté le 03/12';
+      if (modif) { var lm = el('label', 'Motif de la décision'); zj.appendChild(lm); zj.appendChild(motif); }
+      else zj.appendChild(el('p', 'Paie ' + l.statut.toLowerCase() + ' : repasse en brouillon pour changer un jour.', 'doux pp-aide'));
+      var NOMS = { justifier: 'Justifier le retard', present: 'Il était présent', autorisee: 'Absence autorisée (payer)', certificat: 'Certificat reçu', retenir: 'Ne pas payer', corriger: 'Ajouter la sortie' };
+      liste.forEach(function (x) {
+        var it = el('div', '', 'item pp-jour'), hh = el('div', '', 'h');
+        hh.appendChild(el('span', new Date(x.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + x.libelle));
+        hh.appendChild(el('span', x.paye ? 'payé' : 'non payé', 'tag ' + (x.paye ? 't-ok' : 't-err')));
+        it.appendChild(hh);
+        if (modif && x.actions.length) {
+          var ba = el('div', '', 'barre');
+          x.actions.forEach(function (ac) {
+            var b = el('button', NOMS[ac] || ac, 'btn petit clair'); b.type = 'button';
+            b.addEventListener('click', function () {
+              if (ac === 'corriger') return ouvrirCorr({ matricule: l.matricule, nom: l.nom, date: x.date, arrivee: x.arrivee || '', sortie: '', retard: 0 }, function () { delete PP.jours[l.matricule]; PP.ouvert = l.matricule; chargerPaie(); });
+              b.disabled = true; msg(mj, 'Enregistrement et recalcul de la paie…', 'info');
+              appel('dirPaieJour', D.site, PP.data.mois, l.matricule, x.date, ac, motif.value.trim(), function (e) { b.disabled = false; msg(mj, e, 'err'); }, function (r) {
+                PP.jours[l.matricule] = r.jours; PP.ouvert = l.matricule; PP.data = r.etat; afficherPaie(); msg($('mPaie'), r.msg, 'ok');
+              });
+            });
+            ba.appendChild(b);
+          });
+          it.appendChild(ba);
+        }
+        zj.appendChild(it);
+      });
+      zj.appendChild(mj);
+    }
+    if (PP.jours[l.matricule]) joursAfficher(PP.jours[l.matricule]);
+    else {
+      var bj = el('button', '', 'btn petit clair'); bj.type = 'button'; bj.appendChild(LM.icone('calendar-stats')); bj.appendChild(document.createTextNode('Voir les jours (retards, absences)'));
+      bj.addEventListener('click', function () {
+        bj.disabled = true; bj.lastChild.textContent = 'Chargement…';
+        appel('dirPaieJours', D.site, PP.data.mois, l.matricule, function (e) { bj.disabled = false; bj.lastChild.textContent = 'Voir les jours (retards, absences)'; msg(m, e, 'err'); }, function (r) { PP.jours[l.matricule] = r.jours; joursAfficher(r.jours); });
+      });
+      zj.appendChild(bj);
+    }
     var m = el('div', '', 'msg'), actions = el('div', '', 'barre');
     function bouton(ic, txt, clair) { var b = el('button', '', 'btn petit' + (clair ? ' clair' : '')); b.type = 'button'; b.appendChild(LM.icone(ic)); b.appendChild(document.createTextNode(txt)); actions.appendChild(b); return b; }
     function fin(r, texte) { PP.data = r; afficherPaie(); if (texte) msg($('mPaie'), texte, 'ok'); }
@@ -1934,7 +2010,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     return carte;
   }
   $('ppGo').addEventListener('click', function () { ppPreparer($('ppGo')); });
-  $('ppMois').addEventListener('change', function () { PP.ouvert = ''; msg($('mPaie'), ''); chargerPaie(); });
+  $('ppMois').addEventListener('change', function () { PP.ouvert = ''; PP.jours = {}; msg($('mPaie'), ''); chargerPaie(); });
 
   function remplirBornes() {
     var l = $('bLieu'); if (!l.options.length) D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
