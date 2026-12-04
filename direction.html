@@ -13,8 +13,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=30">
-<link rel="stylesheet" href="assets/app.css?v=30">
+<link rel="stylesheet" href="assets/icones.css?v=31">
+<link rel="stylesheet" href="assets/app.css?v=31">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -42,8 +42,13 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   <!-- ACCUEIL -->
   <section id="e-accueil" class="hidden">
     <h1 id="titreJour"></h1>
-    <div class="chiffres liens quatre" id="chiffres" style="margin-bottom:18px"></div>
-    <h2>À faire</h2>
+    <div class="chiffres liens quatre" id="chiffres" style="margin-bottom:8px"></div>
+    <p class="doux auj-info hidden" id="aujInfo"></p>
+    <div id="zNouveau" class="hidden" style="margin-top:18px">
+      <div class="h2-barre"><h2>Nouveau</h2><button class="lien" id="nvTout" type="button">Tout marquer comme vu</button></div>
+      <div class="afaire" id="nouveau"></div>
+    </div>
+    <h2 style="margin-top:18px">À faire</h2>
     <div class="afaire" id="aFaire"></div>
     <h2 style="margin-top:22px">Argent et commandes</h2>
     <div class="chiffres liens" id="chArgent"><p class="vide">Chargement…</p></div>
@@ -410,7 +415,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=30"></script>
+<script src="assets/app.js?v=31"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -487,6 +492,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       sec.querySelectorAll('.sous button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === sous); });
       sec.querySelectorAll('[data-vue]').forEach(function (v) { v.classList.toggle('hidden', v.dataset.vue !== sous); });
     }
+    if (espace === 'accueil' && D) remplirAccueil();
     if (sous === 'histo' && !$('hCorps').children.length) historique();
     if (sous === 'caisse' && D) chargerCaisse(caCharge ? $('caMois').value : '');
     if (sous === 'commandes' && D) chargerCommandes();
@@ -648,9 +654,15 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   function libStatut(s) { return /^devis envoy/i.test(String(s || '')) ? 'Proforma envoyée' : s; }
   /* ATELIER : commandes (Journal des commandes du fichier Coût de production) */
   var CM = { data: null, filtre: 'cours', ouvert: '' };
+  // Commande client terminée (livrée, en stock…) mais pas totalement payée : elle reste « En cours », dans le groupe
+  // « En attente du paiement client ». Mêmes règles que la liste Paiements clients (acompte reçu, pas soldée, pas refusée).
+  function cmAttente(c) {
+    var st = (CM.data.statuts.filter(function (s) { return s.nom === c.statut; })[0]) || null;
+    return !!(st && st.fini) && c.type !== 'Interne' && c.prix > 0 && (c.confirmee || c.paye > 0) && !c.soldee && c.paye < c.prix - 0.009 && !/refus|perdu|annul/i.test(c.statut);
+  }
   function cmGroupe(c) {
     var st = (CM.data.statuts.filter(function (s) { return s.nom === c.statut; })[0]) || null;
-    if (st && st.fini) return 'finies';
+    if (st && st.fini) return cmAttente(c) ? 'cours' : 'finies';
     if (!c.statut || /^(devis|proforma)/i.test(c.statut)) return 'devis';
     return 'cours';
   }
@@ -674,13 +686,25 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       return g === CM.filtre;
     });
     document.querySelectorAll('#cmFiltres button').forEach(function (b) { b.classList.toggle('on', !q && b.dataset.f === CM.filtre); b.querySelector('span').textContent = compte[b.dataset.f]; });
+    var parCours = !q && CM.filtre === 'cours';
     liste.sort(function (a, b) {
-      if (!q && CM.filtre === 'cours' && cmRang(a) !== cmRang(b)) return cmRang(b) - cmRang(a); // le plus proche de la livraison d'abord
+      if (parCours && cmAttente(a) !== cmAttente(b)) return cmAttente(a) ? 1 : -1; // en attente du paiement : en bas
+      if (parCours && cmAttente(a)) return (b.prix - b.paye) - (a.prix - a.paye);  // le plus gros reste dû d'abord
+      if (parCours && cmRang(a) !== cmRang(b)) return cmRang(b) - cmRang(a); // le plus proche de la livraison d'abord
       return (b.date || '').localeCompare(a.date || '');
     });
     var box = $('cmListe'); box.innerHTML = '';
     if (!liste.length) { box.appendChild(el('p', q ? 'Aucune commande ne correspond.' : (CM.filtre === 'cours' ? 'Aucune commande en cours.' : 'Rien ici.'), 'vide')); return; }
-    liste.forEach(function (c) { box.appendChild(carteCommande(c)); });
+    var nAtt = parCours ? liste.filter(cmAttente).length : 0, titre = false;
+    if (parCours && nAtt < liste.length) box.appendChild(el('h3', 'En fabrication (' + (liste.length - nAtt) + ')', 'titre-groupe'));
+    liste.forEach(function (c) {
+      if (parCours && !titre && cmAttente(c)) {
+        titre = true;
+        var reste = liste.filter(cmAttente).reduce(function (t, x) { return t + x.prix - x.paye; }, 0);
+        box.appendChild(el('h3', 'En attente du paiement client (' + nAtt + ') · ' + argent$(Math.round(reste * 100) / 100) + ' $', 'titre-groupe'));
+      }
+      box.appendChild(carteCommande(c));
+    });
   }
   function carteCommande(c) {
     var g = cmGroupe(c), st = CM.data.statuts.filter(function (s) { return s.nom === c.statut; })[0];
@@ -1028,8 +1052,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 
   /* ACCUEIL : chiffres argent et commandes (chargés après l'écran du jour) */
   function chargerAccueilArgent() {
-    appelVite('accueil_' + D.site, 'dirAccueil', D.site, function () { $('chArgent').innerHTML = ''; $('chArgent').appendChild(el('p', 'Chiffres indisponibles pour le moment.', 'vide')); }, function (r) {
-      D.argent = r;
+    appelVite('accueil_' + D.site, 'dirAccueil', D.site, function () { $('chArgent').innerHTML = ''; $('chArgent').appendChild(el('p', 'Chiffres indisponibles pour le moment.', 'vide')); }, function (r, ancienne) {
+      D.argent = r; D.argentFrais = !ancienne;
       var c = $('chArgent'); c.innerHTML = '';
       function tuile(val, lib, sous, espace, s, cls) {
         var b = el('button', '', cls || ''); b.type = 'button';
@@ -1229,36 +1253,75 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     });
   }
 
-  /* ACCUEIL : chiffres + liste « À faire » */
+  /* ACCUEIL (v4.0) : « Aujourd'hui » (chiffres + qui n'est pas arrivé), « Nouveau » (ce que les autres ont fait, vu par
+     personne côté script), « À faire » (ce qui demande une action et reste tant que ce n'est pas fait).
+     Pastille de la maison = éléments « Nouveau » pas encore vus + « À faire » apparus depuis la dernière visite. */
+  var NV = { ouvert: false };
+  function quandTxt(q) {
+    var j = D.jour.date, d = q.slice(0, 10), h = q.slice(11, 16);
+    var hier = iso(new Date(new Date(j + 'T12:00:00').getTime() - 86400000));
+    if (d === j) return h === '00:00' ? 'aujourd\'hui' : 'aujourd\'hui ' + h;
+    if (d === hier) return 'hier ' + h;
+    return 'le ' + d.slice(8) + '/' + d.slice(5, 7);
+  }
+  function vuEnvoyer(quoi, cles) {
+    cacheGarder('accueil_' + D.site, D.argent);
+    appel('dirVu', D.site, quoi, cles, function () {}, function () {});
+  }
+  function remplirNouveau() {
+    var A = D.argent || {}, L = (A.nouveau || []).filter(function (x) { return !x.vu; }), box = $('nouveau'); box.innerHTML = '';
+    $('zNouveau').classList.toggle('hidden', !L.length);
+    var MAX = 5;
+    L.forEach(function (x, k) {
+      var b = el('button'); b.type = 'button'; b.appendChild(LM.icone(x.ic || 'bell'));
+      var sp = el('span'); sp.appendChild(document.createTextNode(x.t)); sp.appendChild(el('small', quandTxt(x.quand), 'nv-quand')); b.appendChild(sp);
+      var f = LM.icone('chevron-right'); f.classList.add('fl'); b.appendChild(f);
+      b.addEventListener('click', function () { x.vu = true; vuEnvoyer('nouveau', [x.id]); remplirAccueil(); aller(x.e, x.s); });
+      if (k >= MAX) { b.classList.add('af-plus'); if (!NV.ouvert) b.classList.add('hidden'); }
+      box.appendChild(b);
+    });
+    if (L.length > MAX) {
+      var t = el('button', NV.ouvert ? 'Voir moins' : 'Voir les ' + (L.length - MAX) + ' autres', 'af-voir'); t.type = 'button';
+      t.addEventListener('click', function () { NV.ouvert = !NV.ouvert; remplirNouveau(); });
+      box.appendChild(t);
+    }
+    return L.length;
+  }
+  $('nvTout').addEventListener('click', function () {
+    ((D.argent || {}).nouveau || []).forEach(function (x) { x.vu = true; });
+    vuEnvoyer('toutNouveau', []); remplirAccueil();
+  });
   function remplirAccueil() {
     var j = D.jour, box = $('aFaire'); box.innerHTML = '';
-    var items = [];
+    var A = D.argent || {}, vus = {}, suivi = Array.isArray(A.afVus);
+    (A.afVus || []).forEach(function (k) { vus[k] = 1; });
+    var items = []; // [icône, texte, espace, sous-onglet, clés]
     var maintenant = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' });
-    if (D.aValider.length) items.push(['checklist', D.aValider.length + ' pointage(s) à vérifier', 'equipe', 'presences']);
-    if (D.messages) items.push(['message', D.messages + ' message(s) de l\'équipe sans réponse', 'equipe', 'messages']);
+    if (D.aValider.length) items.push(['checklist', D.aValider.length + ' pointage(s) à vérifier', 'equipe', 'presences', D.aValider.map(function (x) { return x.cle; })]);
+    if (D.messages) items.push(['message', D.messages + ' message(s) de l\'équipe sans réponse', 'equipe', 'messages', ['msg|' + D.messages]]);
     var ouvriers = D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; });
     var sansPlan = ouvriers.filter(function (g) { return !g.planJ[0]; }).length;
-    if (j.ouvre && sansPlan) items.push(['layout-list', 'Planning du jour : ' + sansPlan + ' ouvrier(s) sans travail prévu', 'equipe', 'planning']);
-    var pasArrives = ouvriers.filter(function (g) { return !g.arrivee; });
-    if (j.ouvre && maintenant > '07:30' && pasArrives.length) items.push(['user-question', pasArrives.length + ' pas encore arrivé(s) : ' + pasArrives.map(function (g) { return g.nom.split(' ')[0]; }).join(', '), 'equipe', 'presences']);
+    if (j.ouvre && sansPlan) items.push(['layout-list', 'Planning du jour : ' + sansPlan + ' ouvrier(s) sans travail prévu', 'equipe', 'planning', ['plan|' + j.date]]);
     D.absences.filter(function (a) { return a.type === 'Maladie' && a.certificat !== 'Oui'; }).forEach(function (a) {
-      items.push(['file-certificate', 'Certificat médical attendu : ' + a.nom, 'equipe', 'absences']);
+      items.push(['file-certificate', 'Certificat médical attendu : ' + a.nom, 'equipe', 'absences', ['cert|' + a.id]]);
     });
-    (D.anniversaires || []).filter(function (a) { return a.dans === 0; }).forEach(function (a) {
-      items.push(['cake', 'Anniversaire aujourd\'hui : ' + a.nom, 'reglages', 'personnel']);
-    });
-    var jourMois = Number(j.date.slice(8));
-    if (jourMois <= 5) {
-      var m = new Date(j.date + 'T12:00:00'); m = new Date(m.getFullYear(), m.getMonth() - 1, 1);
-      items.push(['cash', 'Pré-paie de ' + NOMS_MOIS[m.getMonth()] + ' à contrôler, paie au plus tard le 5', 'argent', 'paie']);
+    // Paie du mois écoulé, d'après son état réel : à préparer, à valider, à payer, puis plus rien.
+    var p = A.paie;
+    if (p) {
+      var mo = String(p.nomMois || '').split(' ')[0], lim = Number(j.date.slice(8)) <= 5 ? ' (au plus tard le 5)' : ' (en retard)';
+      if (!p.lignes) items.push(['cash', 'Paie de ' + mo + ' à préparer' + lim, 'argent', 'paie', ['paie|' + p.mois + '|preparer']]);
+      else if (p.brouillon) items.push(['cash', 'Paie de ' + mo + ' : ' + p.brouillon + ' fiche(s) à valider' + lim, 'argent', 'paie', ['paie|' + p.mois + '|valider']]);
+      else if (p.valide) items.push(['cash', 'Paie de ' + mo + ' : ' + p.valide + ' employé(s) à payer' + lim, 'argent', 'paie', ['paie|' + p.mois + '|payer']]);
     }
-    if (D.argent && D.argent.clients && D.argent.clients.nbLivree) items.push(['cash', D.argent.clients.nbLivree + ' commande(s) livrée(s) pas soldée(s) : ' + argent$(D.argent.clients.livree) + ' $ à encaisser', 'argent', 'clients']);
-    if (D.argent && D.argent.pretes) items.push(['truck', D.argent.pretes + ' commande(s) prête(s) à livrer', 'atelier', 'commandes']);
+    if (A.clients && A.clients.nbLivree) items.push(['cash', A.clients.nbLivree + ' commande(s) livrée(s) pas soldée(s) : ' + argent$(A.clients.livree) + ' $ à encaisser', 'argent', 'clients', ['liv|' + A.clients.nbLivree]]);
+    if (A.pretes) items.push(['truck', A.pretes + ' commande(s) prête(s) à livrer', 'atelier', 'commandes', ['pret|' + A.pretes]]);
     if (!items.length) { box.appendChild(el('p', 'Rien à faire pour le moment.', 'vide')).style.padding = '14px 16px'; }
+    var neuf = function (it) { return suivi && it[4].some(function (k) { return !vus[k]; }); };
     // Les 3 premiers toujours visibles, le reste derrière « Voir les autres » (choix gardé pendant la session).
     var MAX = 3, ouvert = sessionStorage.getItem('lamano_afaire') === '1';
     items.forEach(function (it, k) {
       var b = el('button'); b.appendChild(LM.icone(it[0])); b.appendChild(el('span', it[1]));
+      if (neuf(it)) { var pt = el('i', '', 'pt-neuf'); pt.title = 'Nouveau depuis ta dernière visite'; b.appendChild(pt); }
       var f = LM.icone('chevron-right'); f.classList.add('fl'); b.appendChild(f);
       b.addEventListener('click', function () { aller(it[2], it[3]); });
       if (k >= MAX) { b.classList.add('af-plus'); if (!ouvert) b.classList.add('hidden'); }
@@ -1274,7 +1337,22 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       });
       box.appendChild(t);
     }
-    var p = $('pAccueil'); p.textContent = items.length; p.classList.toggle('hidden', !items.length);
+    // Aujourd'hui : qui n'est pas encore arrivé (information, pas une tâche).
+    var pasArrives = ouvriers.filter(function (g) { return !g.arrivee; }), ai = $('aujInfo');
+    var montrer = j.ouvre && maintenant > j.arrivee && pasArrives.length;
+    ai.textContent = montrer ? 'Pas encore arrivé(s) : ' + pasArrives.map(function (g) { return g.nom.split(' ')[0]; }).join(', ') : '';
+    ai.classList.toggle('hidden', !montrer);
+    var nvNon = remplirNouveau();
+    // À faire affichés sur l'Accueil (données fraîches) : comptent comme vus pour la pastille.
+    var afNon = items.filter(neuf).length;
+    if (suivi && D.argentFrais && !$('e-accueil').classList.contains('hidden') && afNon) {
+      var cles = [];
+      items.forEach(function (it) { it[4].forEach(function (k) { if (!vus[k]) cles.push(k); }); });
+      cles.forEach(function (k) { A.afVus.push(k); });
+      vuEnvoyer('afaire', cles);
+      afNon = 0;
+    }
+    var pa = $('pAccueil'), total = nvNon + afNon; pa.textContent = total; pa.classList.toggle('hidden', !total);
   }
 
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }

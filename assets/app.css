@@ -297,6 +297,12 @@ dl.fiche dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .chiffres.liens.quatre button b { font-size: 28px; }
 .chiffres.liens.quatre button span { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 380px) { .chiffres.liens.quatre button span { font-size: 12px; } .chiffres.liens.quatre { gap: 6px; } }
+.h2-barre { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.h2-barre .lien { padding: 0; font-size: 14px; }
+.auj-info { margin: 0 0 6px; font-size: 14px; }
+.afaire .nv-quand { display: block; font-size: 13px; color: var(--gris); margin-top: 2px; }
+.afaire .pt-neuf { width: 9px; height: 9px; border-radius: 50%; background: var(--rouge); margin-left: auto; flex: none; }
+.afaire .pt-neuf + .fl { margin-left: 8px; }
 .afaire .af-voir { justify-content: center; color: var(--orange); font-weight: 700; font-size: 15px; }
 
 /* Direction > Argent > Paie */
