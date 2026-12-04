@@ -13,8 +13,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 <meta name="apple-mobile-web-app-title" content="LaMano Dir.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/icones.css?v=29">
-<link rel="stylesheet" href="assets/app.css?v=29">
+<link rel="stylesheet" href="assets/icones.css?v=30">
+<link rel="stylesheet" href="assets/app.css?v=30">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -325,7 +325,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <div class="carte releve" id="ppReleve"><div class="releve-haut"><span class="doux">Chargement…</span></div></div>
       <div class="msg" id="mPaie"></div>
       <div id="ppListe"></div>
-      <p class="doux pp-regles">Brouillon : recalculé à chaque ouverture de cet écran (absences, certificats et pointages corrigés pris en compte), prime, avance, heures sup. et note gardées. « Voir les jours » : décider jour par jour (retard justifié, présent, absence autorisée, certificat reçu). Validé : figé, fiche de paie créée dans le Drive, part en francs fixée au taux moyen des changes. Net arrondi au dollar supérieur ; en espèces, les dollars par coupures de 5 $ et le reste en francs. Payé : quand toute l'équipe est payée, bons de caisse « Salaires atelier » enregistrés (dollars, et francs s'il y en a). Heures sup. : tranches de 30 min après l'horaire, au taux horaire du référentiel, arrondies au dollar supérieur.</p>
+      <p class="doux pp-regles">Brouillon : recalculé à chaque ouverture de cet écran (absences, certificats et pointages corrigés pris en compte), prime, avance, heures sup. et note gardées. « Voir les jours » : décider jour par jour (retard justifié, présent, absence autorisée, certificat reçu). « Tout valider » : valide d'un coup tous les brouillons tels qu'affichés (corrige et enregistre d'abord les cartes qui en ont besoin). Validé : figé, fiche de paie créée dans le Drive, part en francs fixée au taux moyen des changes. Net arrondi au dollar supérieur ; en espèces, les dollars par coupures de 5 $ et le reste en francs. Payé : quand toute l'équipe est payée, bons de caisse « Salaires atelier » enregistrés (dollars, et francs s'il y en a). Heures sup. : tranches de 30 min après l'horaire, au taux horaire du référentiel, arrondies au dollar supérieur.</p>
     </div>
   </section>
 
@@ -410,7 +410,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=29"></script>
+<script src="assets/app.js?v=30"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1868,6 +1868,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     });
     if (r.bon) { var lb = el('div', '', 'releve-ligne'); lb.appendChild(el('span', 'Bon de caisse « Salaires atelier »')); lb.appendChild(el('b', r.bon, 'c-ok')); rel.appendChild(lb); }
     if (r.taux) { var lt = el('div', '', 'releve-ligne'); lt.appendChild(el('span', 'Taux moyen des changes (30 j), pour la part en francs')); lt.appendChild(el('b', cdfTxt(r.taux) + ' pour 1 $')); rel.appendChild(lt); }
+    ppGroupe(rel, r);
     var box = $('ppListe'); box.innerHTML = '';
     if (!r.lignes.length) {
       var v = el('div', '', 'carte');
@@ -1878,6 +1879,67 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var ordre = { 'Brouillon': 0, 'Validé': 1, 'Payé': 2 };
     r.lignes.slice().sort(function (a, b) { return (ordre[a.statut] - ordre[b.statut]) || a.matricule.localeCompare(b.matricule); })
       .forEach(function (l) { box.appendChild(cartePaie(l)); });
+  }
+  // Actions groupées : valider tous les brouillons, puis payer tous les validés, l'un après l'autre (même appel qu'une carte).
+  // Les corrections se font d'abord carte par carte avec « Enregistrer ».
+  function ppGroupe(rel, r) {
+    var brouillons = r.lignes.filter(function (l) { return l.statut === 'Brouillon'; });
+    var valides = r.lignes.filter(function (l) { return l.statut === 'Validé'; });
+    if (!brouillons.length && !valides.length) return;
+    var zone = el('div', '', 'pp-groupe'), m = el('div', '', 'msg'), barre = el('div', '', 'barre');
+    function bouton(ic, txt) { var b = el('button', '', 'btn petit'); b.type = 'button'; b.appendChild(LM.icone(ic)); b.appendChild(document.createTextNode(txt)); barre.appendChild(b); return b; }
+    function texte(b, t) { b.lastChild.textContent = t; }
+    // Lance l'action sur chaque ligne, une à la fois ; s'arrête à la première erreur.
+    function enChaine(liste, action, opts, libelle, fini) {
+      var tous = barre.querySelectorAll('button, select, input');
+      tous.forEach(function (x) { x.disabled = true; });
+      var i = 0, dernier = null;
+      (function suivant() {
+        if (i >= liste.length) { PP.data = dernier; PP.ouvert = ''; afficherPaie(); msg($('mPaie'), fini(dernier), 'ok'); return; }
+        var l = liste[i];
+        msg(m, libelle + ' ' + (i + 1) + ' sur ' + liste.length + ' : ' + l.nom + '…', 'info');
+        appel('dirPaieStatut', D.site, PP.data.mois, l.matricule, action, opts, function (e) {
+          if (dernier) { PP.data = dernier; afficherPaie(); }
+          msg($('mPaie'), 'Arrêté sur ' + l.nom + ' : ' + e + (i ? ' Les ' + i + ' précédent(s) sont faits.' : ''), 'err');
+        }, function (x) {
+          if (x.bonErreur) { PP.data = x; afficherPaie(); msg($('mPaie'), 'Toute l\'équipe est payée, mais le bon de caisse n\'a pas pu être créé : ' + x.bonErreur + ' Fais-le à la main (Salaires atelier, ' + ppNet(x.total.net) + ').', 'err'); return; }
+          dernier = x; i++; suivant();
+        });
+      })();
+    }
+    if (brouillons.length) {
+      var aVoir = brouillons.filter(function (l) { return l.points; }).length;
+      var bv = bouton('lock', 'Tout valider (' + brouillons.length + ')'), arme = false;
+      bv.addEventListener('click', function () {
+        if (!arme) {
+          arme = true; texte(bv, 'Confirmer : valider ' + brouillons.length + ' fiche(s)');
+          msg(m, 'Les montants affichés seront figés et les fiches de paie créées.' + (aVoir ? ' ' + aVoir + ' ligne(s) ont un point à vérifier (en orange) : regarde-les avant.' : '') + ' Une correction non enregistrée dans une carte ne sera pas prise.', 'info');
+          setTimeout(function () { if (arme && !bv.disabled) { arme = false; texte(bv, 'Tout valider (' + brouillons.length + ')'); msg(m, ''); } }, 8000);
+          return;
+        }
+        enChaine(brouillons, 'valider', {}, 'Validation et fiche de paie', function () { return brouillons.length + ' fiche(s) validée(s), fiches de paie créées dans le Drive.'; });
+      });
+    }
+    if (valides.length) {
+      var iD = document.createElement('input'); iD.type = 'date'; iD.value = D.jour.date; iD.setAttribute('aria-label', 'Date de paiement');
+      var iM = document.createElement('select'); iM.setAttribute('aria-label', 'Mode de paiement');
+      ['Espèces', 'Mobile money', 'Virement'].forEach(function (x) { iM.appendChild(new Option(x)); });
+      barre.appendChild(iD); barre.appendChild(iM);
+      var total = valides.reduce(function (a, l) { return a + Number(l.net || 0); }, 0);
+      var bp = bouton('cash', 'Tout marquer payé (' + valides.length + ')'), armeP = false;
+      bp.addEventListener('click', function () {
+        if (!armeP) {
+          armeP = true; texte(bp, 'Confirmer : ' + ppNet(total) + ' payés');
+          msg(m, valides.length + ' employé(s) marqués payés le ' + iD.value.split('-').reverse().join('/') + ' en ' + iM.value.toLowerCase() + '. Quand toute l\'équipe est payée, les bons de caisse « Salaires atelier » sont créés.', 'info');
+          setTimeout(function () { if (armeP && !bp.disabled) { armeP = false; texte(bp, 'Tout marquer payé (' + valides.length + ')'); msg(m, ''); } }, 8000);
+          return;
+        }
+        enChaine(valides, 'payer', { date: iD.value, mode: iM.value }, 'Paiement', function (x) {
+          return valides.length + ' employé(s) payés.' + (x && x.bon ? ' Bon de caisse ' + x.bon + ' « Salaires atelier » enregistré : ' + ppNet(x.total.net) + '.' : '');
+        });
+      });
+    }
+    zone.appendChild(barre); zone.appendChild(m); rel.appendChild(zone);
   }
   function cartePaie(l) {
     var carte = el('div', '', 'cmd pp');
