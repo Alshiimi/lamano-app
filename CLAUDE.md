@@ -21,6 +21,12 @@ s'arrête jamais. La nouvelle page arrive d'elle-même à la prochaine ouverture
 
 ## Autres règles
 
+- Toujours repartir du dépôt à jour (`git pull`) juste avant de modifier, même en milieu de conversation : une autre
+  conversation a pu pousser entre-temps. Jamais de version tirée d'une conversation, même de celle-ci.
+- Jamais de `git push --force` : si l'envoi est refusé, récupérer d'abord les changements distants et les garder.
+- Ne jamais donner à Alan un fichier complet à coller dans Apps Script : passer par le dépôt. Un fichier ancien collé
+  dans Apps Script serait repris par le dépôt la nuit (« Récupérer depuis Apps Script ») et effacerait le travail récent.
+
 - Ce dépôt est public : jamais de scripts Apps Script, de données, d'identifiants de fichiers ni de mots de passe.
   Les scripts sont dans le dépôt privé `Alshiimi/lamano-scripts`.
 - Quand une modification de l'app dépend d'une modification du script, pousser d'abord le script, vérifier que
