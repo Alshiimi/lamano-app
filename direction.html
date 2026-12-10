@@ -215,16 +215,20 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <div class="carte">
         <h2>Nouveau chiffrage</h2>
         <p class="doux">L'état des besoins d'un projet : le prix minimum et le prix affiché se calculent pendant que tu remplis. La commande est ensuite créée dans le Journal des commandes.</p>
+        <div class="grille hidden" id="chShwBloc">
+          <div><label for="chShw">Pièce du showroom <span class="doux">si elle est vendue</span></label><select id="chShw"></select></div>
+          <div class="hidden" id="chPvBloc"><label for="chPv">Prix convenu ($) <span class="doux">vide = prix affiché</span></label><input id="chPv" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+        </div>
         <div class="grille">
           <div><label for="chClient">Client</label><input id="chClient" autocomplete="off" placeholder="Mme Shina"></div>
           <div><label for="chDesc">Description du projet</label><input id="chDesc" autocomplete="off" placeholder="Table 8 places"></div>
-          <div><label for="chTaille">Taille de commande</label><select id="chTaille"></select></div>
+          <div data-ch-fab><label for="chTaille">Taille de commande</label><select id="chTaille"></select></div>
           <div><label for="chType">Type</label><select id="chType"></select></div>
-          <div><label for="chBois">Bois neuf à acheter (m³)</label><input id="chBois" inputmode="decimal" placeholder="0" autocomplete="off"></div>
-          <div><label for="chChutes">Chutes réutilisées (m³) <span class="doux">facultatif</span></label><input id="chChutes" inputmode="decimal" placeholder="0" autocomplete="off"></div>
-          <div><label for="chAutres">Autres matières et accessoires ($)</label><input id="chAutres" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+          <div data-ch-fab><label for="chBois">Bois neuf à acheter (m³)</label><input id="chBois" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+          <div data-ch-fab><label for="chChutes">Chutes réutilisées (m³) <span class="doux">facultatif</span></label><input id="chChutes" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+          <div data-ch-fab><label for="chAutres">Autres matières et accessoires ($)</label><input id="chAutres" inputmode="decimal" placeholder="0" autocomplete="off"></div>
         </div>
-        <details class="plis"><summary>Éléments à l'unité (portes, fauteuils)</summary>
+        <details class="plis" data-ch-fab><summary>Éléments à l'unité (portes, fauteuils)</summary>
           <div class="grille g4">
             <div><label for="chPg">Portes grandes</label><input id="chPg" inputmode="numeric" placeholder="0"></div>
             <div><label for="chPm">Portes moyennes</label><input id="chPm" inputmode="numeric" placeholder="0"></div>
@@ -972,9 +976,41 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var st = $('chTaille'); st.innerHTML = ''; st.appendChild(new Option('Choisir…', ''));
       R.tailles.forEach(function (x) { st.appendChild(new Option(x.nom + ' (forfait ' + argent$(x.forfait) + ' $)', x.nom)); });
       var ty = $('chType'); ty.innerHTML = ''; R.types.forEach(function (x) { ty.appendChild(new Option(x, x)); });
+      // Pièces du showroom (Direction seulement : le script n'en envoie pas aux autres)
+      var shw = $('chShw'), garde = shw.value; shw.innerHTML = ''; shw.appendChild(new Option('Non, nouvelle fabrication', ''));
+      (R.showroom || []).forEach(function (p) {
+        var o = new Option(p.id + ' · ' + p.nom + (p.statut === 'En vente' ? '' : ' (' + p.statut.toLowerCase() + ')'), p.id);
+        if (p.statut === 'Vendue') o.disabled = true;
+        shw.appendChild(o);
+      });
+      shw.value = garde && (R.showroom || []).some(function (p) { return p.id === garde && p.statut !== 'Vendue'; }) ? garde : '';
+      $('chShwBloc').classList.toggle('hidden', !(R.showroom || []).length);
       if (!$('chDate').value) $('chDate').value = D.jour.date;
       chCalc();
     });
+  }
+  function chPiece() { var id = $('chShw').value; return id && CH.R ? (CH.R.showroom || []).filter(function (p) { return p.id === id; })[0] || null : null; }
+  function chDescription() { var p = chPiece(); return $('chDesc').value.trim() || (p ? p.nom : ''); }
+  // Vente d'une pièce du showroom : déjà fabriquée, ses matières réelles et sa taille viennent du catalogue.
+  function chCalcShowroom(p, box) {
+    var forfait = (CH.R.tailles.filter(function (x) { return x.nom === p.taille; })[0] || {}).forfait;
+    var pv = chNum('chPv') || p.prix, cout = p.matieres + (forfait || 0);
+    var lignes = [['Matières réelles (catalogue)', p.matieres], ['Forfait atelier · ' + (p.taille || '?'), forfait], ['Coût', cout], ['Prix minimum', p.plancher], ['Prix affiché', p.prix], ['Prix de vente', pv]];
+    var tete = el('div', '', 'ch-ligne ch-tete'); tete.appendChild(el('span', 'Pièce ' + p.id + ' · ' + p.nom)); tete.appendChild(el('span', '')); tete.appendChild(el('span', '')); tete.appendChild(el('span', '$')); box.appendChild(tete);
+    lignes.forEach(function (x, i) {
+      var l = el('div', '', 'ch-ligne' + (i === lignes.length - 1 ? ' on' : ''));
+      l.appendChild(el('span', x[0])); l.appendChild(el('span', '')); l.appendChild(el('span', ''));
+      l.appendChild(el(i === lignes.length - 1 ? 'b' : 'span', x[1] === undefined || x[1] === null ? '?' : argent$(Math.round(x[1])) + ' $'));
+      box.appendChild(l);
+    });
+    var marge = pv > 0 ? Math.round((pv - cout) / pv * 100) : 0, aide = [];
+    aide.push('Marge : ' + argent$(Math.round(pv - cout)) + ' $ (' + marge + ' %).');
+    if (p.plancher > 0 && pv < p.plancher) aide.push('⚠️ Sous le prix minimum.');
+    if (forfait === undefined) aide.push('⚠️ Taille du catalogue inconnue du Référentiel : corrige-la dans le catalogue.');
+    if (!(p.matieres > 0)) aide.push('⚠️ Matières réelles vides dans le catalogue.');
+    aide.push('Pas de bois à acheter. Pièce showroom ' + p.id + ' et prix de vente écrits dans le Journal.');
+    box.appendChild(el('p', aide.join(' '), 'doux ch-aide'));
+    return forfait !== undefined && p.matieres > 0 && pv > 0;
   }
   function chDonnees() { return { bois: chNum('chBois'), chutes: chNum('chChutes'), autres: chNum('chAutres'), pg: chNum('chPg'), pm: chNum('chPm'), pp: chNum('chPp'), f: chNum('chF'), taille: $('chTaille').value }; }
   function chPrix(d, prixEss) {
@@ -986,6 +1022,16 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   function chCalc() {
     if (!CH.R) return;
     var d = chDonnees(), box = $('chRes'); box.innerHTML = '';
+    var piece = chPiece();
+    document.querySelectorAll('[data-ch-fab]').forEach(function (x) { x.classList.toggle('hidden', !!piece); });
+    $('chPvBloc').classList.toggle('hidden', !piece);
+    if (piece) {
+      var okShw = chCalcShowroom(piece, box);
+      var pretShw = okShw && $('chClient').value.trim() && !CH.envoi;
+      $('chGo').disabled = !pretShw;
+      $('chGoTxt').textContent = CH.envoi ? 'Création…' : ($('chClient').value.trim() ? 'Créer « ' + $('chClient').value.trim() + ' - ' + chDescription() + ' »' : 'Créer la commande dans le Journal');
+      return;
+    }
     var bois = d.bois + d.chutes;
     var rien = !bois && !d.autres && !d.pg && !d.pm && !d.pp && !d.f;
     if (rien || !d.taille) {
@@ -1014,18 +1060,20 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     $('chGoTxt').textContent = CH.envoi ? 'Création…' : ($('chClient').value.trim() && $('chDesc').value.trim() ? 'Créer « ' + $('chClient').value.trim() + ' - ' + $('chDesc').value.trim() + ' »' : 'Créer la commande dans le Journal');
   }
   // 'input' seulement pour les champs texte : un recalcul au 'change' (quand on quitte le champ) reconstruirait le tableau sous le doigt.
-  ['chClient', 'chDesc', 'chBois', 'chChutes', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF'].forEach(function (i) { $(i).addEventListener('input', chCalc); });
+  ['chClient', 'chDesc', 'chBois', 'chChutes', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF', 'chPv'].forEach(function (i) { $(i).addEventListener('input', chCalc); });
   $('chTaille').addEventListener('change', chCalc);
+  $('chShw').addEventListener('change', chCalc);
   $('chGo').addEventListener('click', function () {
     if ($('chGo').disabled) return;
     var d = chDonnees();
     var envoi = { client: $('chClient').value, description: $('chDesc').value, type: $('chType').value, taille: d.taille, date: $('chDate').value, odoo: $('chOdoo').value,
       bois: d.bois, chutes: d.chutes, autres: d.autres, pg: d.pg, pm: d.pm, pp: d.pp, f: d.f, jours: $('chJours').value, effectif: $('chEff').value, essence: (d.bois + d.chutes) > 0 ? CH.essence : '' };
+    if (chPiece()) { envoi.shw = $('chShw').value; envoi.pv = $('chPv').value; envoi.description = chDescription(); }
     CH.envoi = true; chCalc(); msg($('mCh'), 'Création dans le Journal…', 'info');
     appel('dirChiffrageCreer', D.site, envoi, function (e) { CH.envoi = false; chCalc(); msg($('mCh'), e, 'err'); }, function (r) {
       CH.envoi = false;
-      ['chClient', 'chDesc', 'chBois', 'chChutes', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF', 'chOdoo', 'chJours', 'chEff'].forEach(function (i) { $(i).value = ''; });
-      $('chTaille').value = ''; CH.essence = ''; $('chDate').value = D.jour.date;
+      ['chClient', 'chDesc', 'chBois', 'chChutes', 'chAutres', 'chPg', 'chPm', 'chPp', 'chF', 'chOdoo', 'chJours', 'chEff', 'chPv'].forEach(function (i) { $(i).value = ''; });
+      $('chTaille').value = ''; $('chShw').value = ''; CH.essence = ''; $('chDate').value = D.jour.date;
       chCalc();
       msg($('mCh'), 'Commande « ' + r.nom + ' » créée dans le Journal (ligne ' + r.ligne + '). Les prix sont partis sur Telegram. Elle apparaît dans Commandes > Proformas.', 'ok');
       CM.data = null;
