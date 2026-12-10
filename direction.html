@@ -14,7 +14,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/icones.css?v=31">
-<link rel="stylesheet" href="assets/app.css?v=31">
+<link rel="stylesheet" href="assets/app.css?v=32">
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -67,7 +67,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 
   <!-- ÉQUIPE -->
   <section id="e-equipe" class="hidden">
-    <div class="sous" data-espace="equipe">
+    <div class="sous c3" data-espace="equipe">
       <button data-s="presences" class="on">Présences</button><button data-s="histo">Historique</button><button data-s="planning">Planning</button><button data-s="journee">Journée</button><button data-s="absences">Absences</button><button data-s="messages">Messages</button>
     </div>
     <div data-vue="presences">
@@ -124,6 +124,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
         <div class="defile"><table class="histo"><thead id="hTete"></thead><tbody id="hCorps"></tbody></table></div>
         <p class="doux">Heure d'arrivée, heure de sortie. Orange : retard. Gris : absence déclarée. Rouge : ni pointage ni absence. Touche une case pour le détail, et pour corriger l'heure ou justifier un retard (2 derniers mois).</p>
         <div class="msg" id="mHisto"></div>
+        <div id="hAbsZone" class="hidden"><h2 style="margin-top:16px">Absences et missions de la période</h2><div id="hAbs"></div></div>
       </div>
       <div class="carte" style="max-width:640px">
         <h2>Rapport du mois</h2>
@@ -184,23 +185,21 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
         <button class="btn" id="enrAbs" style="max-width:360px">Enregistrer</button>
         <div class="msg" id="mAbs"></div>
       </div>
-      <div class="carte"><h2>En cours, à venir et récentes</h2><p class="doux">Les absences passées restent ici 30 jours, et une maladie tant que le certificat n'est pas reçu.</p><div id="lAbs"></div></div>
+      <div class="carte"><h2>En cours et à venir</h2><p class="doux">Les absences passées sont dans Historique, sous le tableau de la période. Une maladie reste ici tant que le certificat n'est pas reçu.</p><div id="lAbs"></div></div>
     </div>
   </section>
 
   <!-- ATELIER -->
   <section id="e-atelier" class="hidden">
-    <div class="sous" data-espace="atelier">
-      <button data-s="devis" class="on">Proforma</button><button data-s="commandes">Commandes</button><button data-s="besoins">Chiffrage</button><button data-s="categories">Catégories</button>
+    <div class="sous c4" data-espace="atelier">
+      <button data-s="commandes" class="on">Commandes</button><button data-s="besoins">Chiffrage</button><button data-s="categories">Catégories</button><button data-s="showroom">Showroom</button>
     </div>
-    <div data-vue="devis">
-      <div class="tuiles">
-        <a class="tuile" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener"><i class="ti ti-file-plus" aria-hidden="true"></i><b>Nouvelle proforma</b><span>Ouvre Odoo sur une proforma vierge (Odoo l'appelle « devis »).</span></a>
-        <a class="tuile" href="https://lamano.odoo.com/odoo/sales" target="_blank" rel="noopener"><i class="ti ti-files" aria-hidden="true"></i><b>Proformas et commandes</b><span>La liste dans Odoo : envoyées, confirmées, à facturer.</span></a>
+    <div data-vue="commandes">
+      <!-- Proforma : les 2 liens vers Odoo (ex-onglet « Proforma »). Odoo l'appelle « devis ». -->
+      <div class="barre" style="margin-top:0">
+        <a class="btn petit" href="https://lamano.odoo.com/odoo/sales/new" target="_blank" rel="noopener" title="Ouvre Odoo sur une proforma vierge"><i class="ti ti-file-plus" aria-hidden="true"></i>Nouvelle proforma</a>
+        <a class="btn clair petit" href="https://lamano.odoo.com/odoo/sales" target="_blank" rel="noopener" title="Proformas et commandes dans Odoo : envoyées, confirmées, à facturer"><i class="ti ti-files" aria-hidden="true"></i>Liste Odoo</a>
       </div>
-      <p class="doux" style="margin-top:12px">Dans Odoo, le menu « App LaMano » ramène ici.</p>
-    </div>
-    <div data-vue="commandes" class="hidden">
       <div class="barre">
         <input id="cmRech" type="search" placeholder="Client, commande, n° Odoo" autocomplete="off" aria-label="Chercher une commande">
         <button class="btn petit clair" id="cmActu" aria-label="Actualiser"><i class="ti ti-refresh" aria-hidden="true"></i></button>
@@ -259,6 +258,14 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
         <h3 style="margin-top:18px">Liste actuelle</h3>
         <div id="lCat" class="vide"></div>
       </div>
+    </div>
+    <div data-vue="showroom" class="hidden">
+      <div class="filtres" id="srPer" role="tablist">
+        <button data-p="7" type="button">7 jours</button><button data-p="30" class="on" type="button">30 jours</button><button data-p="tout" type="button">Depuis le début</button>
+      </div>
+      <div class="msg" id="mSr"></div>
+      <div id="srCorps"><p class="vide">Chargement…</p></div>
+      <p class="doux" style="margin-top:12px">Site showroom.lamano.africa : une page par pièce exposée (QR des fiches et du book) et une page par lieu. Une visite = une personne sur une page dans la journée. Chiffres repris du compteur toutes les heures.</p>
     </div>
   </section>
 
@@ -422,12 +429,12 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=33"></script>
+<script src="assets/app.js?v=34"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
   var D = null, decisions = {}, DERNIER = {};
-  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'journee', 'absences', 'messages'], atelier: ['devis', 'commandes', 'besoins', 'categories'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
+  var ESPACES = { accueil: [], equipe: ['presences', 'histo', 'planning', 'journee', 'absences', 'messages'], atelier: ['commandes', 'besoins', 'categories', 'showroom'], argent: ['caisse', 'clients', 'paie'], reglages: ['personnel', 'bureaux', 'compte'] };
   var NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function msg(e, t, c) { LM.msg(e, t, c); }
   function tag(t, c) { return el('span', t, 'tag ' + c); }
@@ -508,6 +515,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     if (sous === 'personnel' && D) chargerPersonnel();
     if (sous === 'journee' && D) chargerJournee();
     if (sous === 'messages' && D) chargerMessages();
+    if (sous === 'showroom' && D) chargerShowroom();
     if (sous === 'paie' && D) chargerPaie();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
@@ -1434,6 +1442,10 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
         corps.appendChild(r);
       });
       if (!h.jours.length) msg($('mHisto'), 'Aucun jour ouvré sur cette période.', 'info');
+      // Absences et missions de la période (v4.4 du script ; rien avec un script plus ancien).
+      var za = $('hAbs'); za.innerHTML = '';
+      (h.absences || []).forEach(function (a) { za.appendChild(itemAbsence(a, $('mHisto'), function () { historique(); charger(true); })); });
+      $('hAbsZone').classList.toggle('hidden', !(h.absences || []).length);
     });
   }
 
@@ -1784,6 +1796,75 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     });
   });
 
+  /* ATELIER > SHOWROOM : visites du site showroom.lamano.africa (compteur GoatCounter lu par le script, 1 h en mémoire). */
+  var SR = { periode: '30' };
+  function chargerShowroom() {
+    appelVite('showroom_' + SR.periode, 'dirStatsShowroom', SR.periode, function (e) { msg($('mSr'), e, 'err'); }, function (r) { msg($('mSr'), ''); afficherShowroom(r); });
+  }
+  document.querySelectorAll('#srPer button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      SR.periode = b.dataset.p;
+      document.querySelectorAll('#srPer button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('srCorps').innerHTML = ''; $('srCorps').appendChild(el('p', 'Chargement…', 'vide')); chargerShowroom();
+    });
+  });
+  function afficherShowroom(r) {
+    var box = $('srCorps'); box.innerHTML = '';
+    if (r.manque) { box.appendChild(el('p', 'Le compteur du site n\'est pas encore relié : le jeton GoatCounter doit être ajouté dans le script Pointage (Alan).', 'vide')); return; }
+    var vuesPieces = r.pieces.reduce(function (t, p) { return t + p.vues; }, 0), pct = function (a, b) { return b ? Math.round(a * 100 / b) + ' %' : '–'; };
+    var ch = el('div', '', 'chiffres'); ch.style.marginBottom = '14px';
+    [[String(r.vues), 'Visites'], [String(r.demandes), 'Demandes (prix, sur mesure, contact)'], [pct(r.demandes, r.vues), 'Visites qui demandent']].forEach(function (x) {
+      var d = el('div'); d.appendChild(el('b', x[0])); d.appendChild(el('span', x[1])); ch.appendChild(d);
+    });
+    box.appendChild(ch);
+    // Par pièce
+    var c1 = el('div', '', 'carte'); c1.appendChild(el('h2', 'Par pièce'));
+    var max = Math.max.apply(null, r.pieces.map(function (p) { return p.vues; }).concat([1]));
+    var tb = el('table'), th = el('tr');
+    ['N°', 'Pièce', 'Visites', 'Prix', 'Sur mesure'].forEach(function (t, i) { var c = el('th', t); if (i > 1) c.style.textAlign = 'right'; th.appendChild(c); });
+    tb.appendChild(th);
+    r.pieces.forEach(function (p) {
+      var tr = el('tr'); tr.appendChild(el('td', p.id, 'doux'));
+      var tn = el('td'); tn.appendChild(el('div', p.nom));
+      var barre = el('div'); barre.style.cssText = 'height:4px;border-radius:2px;margin-top:4px;background:var(--bois);width:' + Math.round(p.vues * 100 / max) + '%';
+      if (p.vues) tn.appendChild(barre);
+      tr.appendChild(tn);
+      [p.vues, p.prix, p.mesure].forEach(function (n, i) { var c = el('td', n ? String(n) : '·'); c.style.textAlign = 'right'; if (i === 0) c.style.fontWeight = '700'; tr.appendChild(c); });
+      tr.style.cursor = 'pointer'; tr.title = 'Ouvrir la page de la pièce';
+      tr.addEventListener('click', function () { window.open('https://showroom.lamano.africa/' + p.id + '/', '_blank', 'noopener'); });
+      tb.appendChild(tr);
+    });
+    c1.appendChild(tb);
+    var l = r.lieu || {};
+    c1.appendChild(el('p', 'Page Dines Design (toute la collection) : ' + (l.vues || 0) + ' visite(s), ' + (l.whatsapp || 0) + ' WhatsApp, ' + (l.appel || 0) + ' appel(s).', 'doux'));
+    var partages = r.pieces.reduce(function (t, p) { return t + p.partage; }, 0) + (l.partage || 0);
+    if (partages) c1.appendChild(el('p', partages + ' partage(s) du lien par les visiteurs.', 'doux'));
+    box.appendChild(c1);
+    // D'où viennent les visites
+    if (r.provenance.length) {
+      var c2 = el('div', '', 'carte releve'), h2 = el('div', '', 'releve-haut'); h2.appendChild(el('h2', 'D\'où viennent les visites')); c2.appendChild(h2);
+      var tot = r.provenance.reduce(function (t, x) { return t + x.n; }, 0);
+      r.provenance.forEach(function (x) { var li = el('div', '', 'releve-ligne'); li.appendChild(el('span', x.nom)); li.appendChild(el('b', x.n + ' · ' + pct(x.n, tot))); c2.appendChild(li); });
+      box.appendChild(c2);
+    }
+    // Par jour
+    if (r.jours.length > 1) {
+      var c3 = el('div', '', 'carte'); c3.appendChild(el('h2', 'Par jour'));
+      var mj = Math.max.apply(null, r.jours.map(function (j) { return j.n; }).concat([1]));
+      var g = el('div'); g.style.cssText = 'display:flex;align-items:flex-end;gap:2px;height:80px';
+      r.jours.forEach(function (j) {
+        var b = el('div'); b.title = j.jour.split('-').reverse().slice(0, 2).join('/') + ' : ' + j.n;
+        b.style.cssText = 'flex:1;min-width:2px;border-radius:2px 2px 0 0;background:' + (j.n ? 'var(--bois)' : 'var(--trait)') + ';height:' + Math.max(2, Math.round(j.n * 78 / mj)) + 'px';
+        g.appendChild(b);
+      });
+      c3.appendChild(g);
+      var leg = el('div', '', 'doux'); leg.style.cssText = 'display:flex;justify-content:space-between;font-size:13px;margin-top:4px';
+      [r.jours[0], r.jours[r.jours.length - 1]].forEach(function (j) { leg.appendChild(el('span', j.jour.split('-').reverse().slice(0, 2).join('/'))); });
+      c3.appendChild(leg); box.appendChild(c3);
+    }
+    if (r.maj) box.appendChild(el('p', 'Chiffres de ' + r.maj + '.', 'doux'));
+  }
+
   /* ÉQUIPE > MESSAGES : messages de l'équipe, réponse visible dans leur app. */
   function chargerMessages() {
     appel('dirMessages', D.site, function (e) { msg($('mMs'), e, 'err'); }, afficherMessages);
@@ -1897,8 +1978,13 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   });
   function remplirAbsences() {
     var box = $('lAbs'); box.innerHTML = '';
-    if (!D.absences.length) { box.appendChild(el('p', 'Aucune absence ni mission en cours.', 'vide')); return; }
-    D.absences.forEach(function (a) {
+    // Passées : dans Historique. Sauf une maladie sans certificat (paie). Filtre aussi les données gardées sur le téléphone.
+    var liste = D.absences.filter(function (a) { return !a.passee || (a.type === 'Maladie' && a.certificat !== 'Oui'); });
+    if (!liste.length) { box.appendChild(el('p', 'Aucune absence ni mission en cours.', 'vide')); return; }
+    liste.forEach(function (a) { box.appendChild(itemAbsence(a, $('mAbs'), function () { charger(true); })); });
+  }
+  // Une absence avec ses boutons (liste Absences, et Historique). m : zone de message ; apres : ce qu'on recharge.
+  function itemAbsence(a, m, apres) {
       var it = el('div', '', 'item');
       var h = el('div', '', 'h'); var hn = el('span', a.nom + ' · ' + a.type + (a.lieu ? ' (' + a.lieu + ')' : ''));
       if (a.passee) { hn.appendChild(document.createTextNode(' ')); hn.appendChild(tag('Passée', 't-gr')); }
@@ -1907,7 +1993,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var c = el('div', '', 'barre');
       function bouton(t, action, conf) {
         var b = el('button', t, 'btn clair petit');
-        b.addEventListener('click', function () { if (conf && !window.confirm(conf)) return; appel('dirMajAbsence', D.site, a.id, action, function (e) { msg($('mAbs'), e, 'err'); }, function () { charger(true); }); });
+        b.addEventListener('click', function () { if (conf && !window.confirm(conf)) return; appel('dirMajAbsence', D.site, a.id, action, function (e) { msg(m, e, 'err'); }, apres); });
         c.appendChild(b);
       }
       if (a.type === 'Maladie' && a.certificat !== 'Oui') bouton('Certificat reçu', 'certificat');
@@ -1923,10 +2009,9 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       bf.addEventListener('click', function () { zf.classList.toggle('hidden'); });
       ok.addEventListener('click', function () {
         ok.disabled = true;
-        appel('dirMajAbsence', D.site, a.id, 'fin', df.value, function (e) { ok.disabled = false; msg($('mAbs'), e, 'err'); }, function () { msg($('mAbs'), 'Fin changée : ' + a.nom + ' jusqu\'au ' + df.value + '.', 'ok'); charger(true); });
+        appel('dirMajAbsence', D.site, a.id, 'fin', df.value, function (e) { ok.disabled = false; msg(m, e, 'err'); }, function () { msg(m, 'Fin changée : ' + a.nom + ' jusqu\'au ' + df.value + '.', 'ok'); apres(); });
       });
-      box.appendChild(it);
-    });
+      return it;
   }
 
   $('enrPour').addEventListener('click', function () {
