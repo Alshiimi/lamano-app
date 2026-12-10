@@ -15,7 +15,9 @@ numéro : le bandeau « Mettre à jour » revient alors en boucle (c'est arrivé
 5. Après le déploiement, recharger une page en ligne et vérifier que `LM.VERSION` = `version.json` et qu'aucun bandeau
    de mise à jour ne s'affiche.
 
-Si seules les pages changent (pas app.js), un seul envoi suffit, mais `version.json` part en dernier.
+Si seules les pages changent (pas app.js) : un seul envoi, **sans toucher à `version.json`**. Le bandeau compare
+`version.json` à la `VERSION` écrite dans app.js : changer l'un sans l'autre fait proposer une mise à jour qui ne
+s'arrête jamais. La nouvelle page arrive d'elle-même à la prochaine ouverture de l'app (au plus ~10 min).
 
 ## Autres règles
 
@@ -24,3 +26,20 @@ Si seules les pages changent (pas app.js), un seul envoi suffit, mais `version.j
 - Quand une modification de l'app dépend d'une modification du script, pousser d'abord le script, vérifier que
   l'action « Envoyer dans Apps Script » a réussi, puis seulement l'app.
 - Avant d'envoyer : vérifier la syntaxe des scripts des pages (`node --check`).
+- Après un changement visible, vérifier le rendu en ligne dans le navigateur (largeur téléphone, environ 390 px).
+
+## Règle permanente : écrire ce qu'on apprend
+
+Chaque fois qu'une erreur, une surprise ou une décision montre qu'il faut travailler d'une certaine manière, la règle
+est écrite tout de suite, dans la même session, sans attendre qu'Alan le demande : technique de l'app → ce fichier ;
+technique des scripts → `CLAUDE.md` de `Alshiimi/lamano-scripts` ; travail avec Alan ou décision métier → mémoire du
+projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Alan ce qui a été écrit.
+
+## Leçons
+
+- 10/12/2026 · Bandeau de mise à jour en boucle : cause = pages poussées en même temps que app.js (voir plus haut).
+  Garde-fou ajouté dans app.js : une mise à jour déjà tentée pour la même version n'est plus proposée pendant 15 min.
+- 10/12/2026 · Certains appels au script se perdent avant d'arriver à Google : les lectures sont renvoyées une fois
+  après 20 s (liste `RELIRE` dans app.js). Toute nouvelle fonction de lecture doit y être ajoutée ; jamais un
+  enregistrement (risque de doublon).
+- 10/12/2026 · L'Accueil Direction doit rester court : préférer une ligne compacte à une carte pour les petites infos.
