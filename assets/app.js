@@ -1,11 +1,11 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-10.4';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-10.5';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Lectures sans effet : si la demande se perd en route (elle n'arrive parfois jamais au serveur Google), on la renvoie
   // une fois, au bout de 20 s, au lieu d'attendre 45 s et d'afficher « pas de réseau ». Les enregistrements ne sont jamais renvoyés.
-  var RELIRE = { terrainInit: 1, monEspace: 1, monDocument: 1, bureauEtat: 1, dirInit: 1, dirAccueil: 1, dirStatsShowroom: 1, dirHistorique: 1, dirCaisse: 1,
+  var RELIRE = { terrainInit: 1, monEspace: 1, monDocument: 1, bureauEtat: 1, dirInit: 1, dirAccueil: 1, dirStatsShowroom: 1, dirCatalogue: 1, dirHistorique: 1, dirCaisse: 1,
     dirClients: 1, dirCommandes: 1, dirJournee: 1, dirMessages: 1, dirPaie: 1, dirPaieJours: 1, dirPersonnel: 1, dirPrePaie: 1,
     dirBonPrep: 1, dirChiffragePrep: 1, dirEspaceDe: 1, dirDocumentDe: 1 };
 
