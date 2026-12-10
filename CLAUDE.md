@@ -45,9 +45,10 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 - 10/12/2026 · Bandeau de mise à jour en boucle : cause = pages poussées en même temps que app.js (voir plus haut).
   Garde-fou ajouté dans app.js : une mise à jour déjà tentée pour la même version n'est plus proposée pendant 15 min.
-- 10/12/2026 · Certains appels au script se perdent avant d'arriver à Google : les lectures sont renvoyées une fois
-  après 20 s (liste `RELIRE` dans app.js). Toute nouvelle fonction de lecture doit y être ajoutée ; jamais un
-  enregistrement (risque de doublon).
+- 10/12/2026 · Certains appels au script se perdent : la requête reste bloquée sans jamais répondre (mesuré : plus de
+  2 min, alors qu'un appel normal prend 6 à 8 s). Les lectures (liste `RELIRE` dans app.js) sont donc doublées : 2e
+  appel à 12 s, 3e à 30 s, sans couper le premier ; la première réponse gagne. Toute nouvelle fonction de lecture doit
+  y être ajoutée ; jamais un enregistrement (risque de doublon).
 - 10/12/2026 · L'Accueil Direction doit rester court : préférer une ligne compacte à une carte pour les petites infos.
 - 10/12/2026 · Onglets d'un espace : sur téléphone, tous visibles sans défilement caché (classes `.sous.c3` / `.sous.c4`
   = grille 3 ou 4 colonnes sous 640 px). Au-delà de 4 onglets : `c3` (2 lignes). Ne pas remettre de barre qui défile.
