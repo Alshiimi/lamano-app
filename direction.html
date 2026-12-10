@@ -1836,7 +1836,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     box.appendChild(ch);
     // Publication
     var pub = el('div', '', 'carte'); pub.style.padding = '14px';
-    if (!r.jeton) pub.appendChild(el('p', 'Publication pas encore reliée : Alan doit ajouter le jeton GitHub dans le script Pointage (Propriétés du script > GITHUB_SHOWROOM_TOKEN).', 'doux'));
+    if (!r.jeton) pub.appendChild(el('p', 'Publication pas encore reliée : Alan doit ajouter le jeton GitHub dans LaMano_Config > Paramètres (clé GITHUB_SHOWROOM_TOKEN).', 'doux'));
     pub.appendChild(el('p', r.aPublier ? r.aPublier + ' pièce(s) modifiée(s) pas encore publiée(s) sur le site.' : 'Le site affiche les prix à jour.', r.aPublier ? '' : 'doux'));
     if (r.publieLe) pub.appendChild(el('p', 'Dernière publication : ' + r.publieLe + '.', 'doux'));
     var bp = el('button', '', 'btn'); bp.type = 'button'; bp.appendChild(LM.icone('check')); bp.appendChild(document.createTextNode('Publier les prix sur le site'));
