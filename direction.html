@@ -1829,9 +1829,11 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     if (!r || !r.pieces.length) { box.appendChild(el('p', 'Catalogue vide.', 'vide')); return; }
     var enVente = r.pieces.filter(function (p) { return p.statut !== 'Vendue'; });
     var tot = enVente.reduce(function (t, p) { return t + p.prix; }, 0), cout = enVente.reduce(function (t, p) { return t + p.cout; }, 0);
-    var ch = el('div', '', 'chiffres'); ch.style.cssText = 'margin-bottom:12px;grid-template-columns:repeat(3,1fr);gap:8px';
-    [[argent$(tot) + ' $', 'Prix affichés'], [pctTxt(tot ? (tot - cout) / tot : null), 'Marge'], [String(r.pieces.length - enVente.length), 'Vendue(s)']].forEach(function (x) {
-      var d = el('div'); d.appendChild(el('b', x[0])); d.appendChild(el('span', x[1])); ch.appendChild(d);
+    // Une ligne compacte plutôt que 3 cartes (règle : petites infos = ligne compacte).
+    var ch = el('div', '', 'carte'); ch.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;padding:10px 14px;margin-bottom:12px;font-size:14px';
+    [[argent$(tot) + '\u00a0$', 'affichés'], [pctTxt(tot ? (tot - cout) / tot : null), 'de marge'], [String(r.pieces.length - enVente.length), 'vendue(s)']].forEach(function (x) {
+      var d = el('span'); d.style.whiteSpace = 'nowrap';
+      var b = el('b', x[0]); b.style.fontSize = '16px'; d.appendChild(b); d.appendChild(document.createTextNode(' ' + x[1])); ch.appendChild(d);
     });
     box.appendChild(ch);
     // Publication
