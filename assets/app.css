@@ -176,6 +176,13 @@ body.dir { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 .bandeau-maj button { border: 0; background: #fff; color: var(--bleu); border-radius: 10px; padding: 8px 14px; font: 700 15px var(--sans); cursor: pointer; }
 
 @media (max-width: 420px) { .sous button { font-size: 14px; } }
+/* Sous-onglets en grille sur téléphone : tous visibles, pas de défilement caché (Équipe = 3 colonnes sur 2 lignes). */
+@media (max-width: 640px) {
+  .sous.c3, .sous.c4 { display: grid; overflow: visible; gap: 0 2px; }
+  .sous.c3 { grid-template-columns: repeat(3, 1fr); }
+  .sous.c4 { grid-template-columns: repeat(4, 1fr); }
+  .sous.c3 button, .sous.c4 button { padding: 10px 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* Relevé de caisse */
 .c-rouge { color: var(--rouge); }
