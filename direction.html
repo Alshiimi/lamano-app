@@ -266,7 +266,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <div id="srPrix">
         <div class="msg" id="mPrx"></div>
         <div id="catCorps"><p class="vide">Chargement…</p></div>
-        <p class="doux" style="margin-top:12px">Onglet « 6. Catalogue showroom » du fichier Coût de production. Coût = matières réelles + forfait atelier. Comme dans le Journal des commandes, le plancher suit le prix affiché : prix affiché = plancher + négociation (10 %, case W1 de l'onglet). Le site ne reçoit que le prix affiché, le statut et la précision, jamais les coûts.</p>
+        <p class="doux" style="margin-top:12px">Onglet « 6. Catalogue showroom » du fichier Coût de production. Coût = matières réelles + forfait atelier. Comme dans le Journal des commandes, le prix minimum suit le prix affiché : prix affiché = prix minimum + marge de négociation du Référentiel (5 %). Le site ne reçoit que le prix affiché, le statut et la précision, jamais les coûts.</p>
       </div>
       <div id="srVisites" class="hidden">
       <div class="filtres" id="srPer" role="tablist">
@@ -1857,17 +1857,17 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var h = el('button', '', 'cmd-h'); h.type = 'button'; h.setAttribute('aria-expanded', CAT.ouvert === p.id ? 'true' : 'false');
     var g1 = el('div', '', 'cmd-titre');
     g1.appendChild(el('b', 'N°' + p.id + ' · ' + p.nom));
-    g1.appendChild(el('span', argent$(p.prix) + ' $' + (p.precisionFr ? ' ' + p.precisionFr : '') + ' · plancher ' + argent$(p.plancher) + ' $ · marge ' + pctTxt(p.marge), 'doux'));
+    g1.appendChild(el('span', argent$(p.prix) + ' $' + (p.precisionFr ? ' ' + p.precisionFr : '') + ' · minimum ' + argent$(p.plancher) + ' $ · marge ' + pctTxt(p.marge), 'doux'));
     h.appendChild(g1);
     var cls = { 'En vente': 't-gr', 'Réservée': 't-or', 'Vendue': 't-ok' }[p.statut] || 't-gr';
     var tg = el('span', p.statut + (p.aPublier ? ' · à publier' : ''), 'tag ' + cls); h.appendChild(tg);
     carte.appendChild(h);
     var det = el('div', '', 'cmd-detail' + (CAT.ouvert === p.id ? '' : ' hidden'));
-    var nego = CAT.data.negociation === undefined ? 0.1 : CAT.data.negociation;
+    var nego = CAT.data.negociation === undefined ? 0.05 : CAT.data.negociation;
     det.appendChild(el('p', 'Matières ' + argent$(p.matieres) + ' $ + forfait ' + (p.taille ? p.taille.toLowerCase() + ' ' : '') + argent$(p.forfait) + ' $ = coût ' + argent$(p.cout) + ' $.', 'doux'));
-    det.appendChild(el('p', 'Plancher ' + argent$(p.plancher) + ' $ (prix − négociation ' + pctTxt(nego) + ') · marge au plancher ' + pctTxt(p.margePlancher) + '.', 'doux'));
+    det.appendChild(el('p', 'Prix minimum ' + argent$(p.plancher) + ' $ (prix affiché − négociation ' + pctTxt(nego) + ') · marge au prix minimum ' + pctTxt(p.margePlancher) + '.', 'doux'));
     if (p.conseille) det.appendChild(el('p', 'Pour info, prix donné par la formule du Journal (marge cible ' + pctTxt(CAT.data.margeCible) + ') : ' + argent$(p.conseille) + ' $.', 'doux'));
-    if (p.prix > 0 && p.plancher < p.cout) det.appendChild(el('p', 'Au plancher, la pièce est vendue à perte (' + argent$(p.cout - p.plancher) + ' $ sous le coût).', 'c-rouge'));
+    if (p.prix > 0 && p.plancher < p.cout) det.appendChild(el('p', 'Au prix minimum, la pièce est vendue à perte (' + argent$(p.cout - p.plancher) + ' $ sous le coût).', 'c-rouge'));
     var gr = el('div', '', 'grille');
     function champ(lib, node) { var d = el('div'); d.appendChild(el('label', lib)); d.appendChild(node); gr.appendChild(d); return node; }
     var pIn = document.createElement('input'); pIn.type = 'number'; pIn.inputMode = 'numeric'; pIn.min = '0'; pIn.step = '50'; pIn.value = p.prix || ''; champ('Prix affiché ($)', pIn);
@@ -1880,7 +1880,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var marge = el('p', '', 'doux');
     function majMarge() {
       var x = Number(pIn.value) || 0, pl = Math.round(x / (1 + nego));
-      marge.textContent = x ? 'Avec ' + argent$(x) + ' $ : marge ' + pctTxt((x - p.cout) / x) + ', plancher ' + argent$(pl) + ' $ (marge ' + pctTxt((pl - p.cout) / pl) + ')' + (pl < p.cout ? ', vendu à perte au plancher.' : '.') : '';
+      marge.textContent = x ? 'Avec ' + argent$(x) + ' $ : marge ' + pctTxt((x - p.cout) / x) + ', prix minimum ' + argent$(pl) + ' $ (marge ' + pctTxt((pl - p.cout) / pl) + ')' + (pl < p.cout ? ', vendu à perte au prix minimum.' : '.') : '';
     }
     pIn.addEventListener('input', majMarge);
     det.appendChild(marge);
@@ -1907,7 +1907,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       if (eIn.value.trim() !== p.precisionEn) d.precisionEn = eIn.value;
       if (nIn.value.trim() !== p.note) d.note = nIn.value;
       if (!Object.keys(d).length) { msg(m, 'Rien n\'a changé.', 'info'); return; }
-      if (d.prix !== undefined && Number(d.prix) > 0 && Math.round(Number(d.prix) / (1 + nego)) < p.cout && !confirm('Avec ce prix, le plancher (' + argent$(Math.round(Number(d.prix) / (1 + nego))) + ' $) est sous le coût (' + argent$(p.cout) + ' $). Enregistrer quand même ?')) return;
+      if (d.prix !== undefined && Number(d.prix) > 0 && Math.round(Number(d.prix) / (1 + nego)) < p.cout && !confirm('Avec ce prix, le prix minimum (' + argent$(Math.round(Number(d.prix) / (1 + nego))) + ' $) est sous le coût (' + argent$(p.cout) + ' $). Enregistrer quand même ?')) return;
       enr.disabled = true; msg(m, 'Enregistrement…', 'info');
       appel('dirCatalogueModifier', p.id, d, function (e) { enr.disabled = false; msg(m, e, 'err'); }, function (x) {
         CAT.data = x; cacheGarder('catalogue', x); CAT.ouvert = '';
