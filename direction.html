@@ -422,7 +422,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=32"></script>
+<script src="assets/app.js?v=33"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -524,7 +524,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var c = !apres && !D ? cacheLire('init') : null;
     if (c && c.v && c.v.jour && c.v.jour.date === aujourdhuiKin()) { appliquerInit(c.v, false, false); bandeau('Mise à jour…'); } else c = null;
     appel('dirInit', '', function (e) {
-      if (c) { bandeau('Pas de réseau : situation de ' + heureDe(c.t) + '. Réessaie plus tard.'); return; }
+      if (c) { bandeau('Pas de réponse du serveur : situation de ' + heureDe(c.t) + '. Réessaie dans un instant.'); return; }
       $('chargement').classList.add('hidden');
       if (e.indexOf('non reconnu') >= 0) { LM.garder(CLE, ''); $('connexion').classList.remove('hidden'); return; }
       $('erreur').classList.remove('hidden'); $('erreur').textContent = e;
