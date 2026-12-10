@@ -1823,7 +1823,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   function chargerCatalogue() {
     appelVite('catalogue', 'dirCatalogue', function (e) { msg($('mPrx'), e, 'err'); }, function (r) { msg($('mPrx'), ''); CAT.data = r; afficherCatalogue(); });
   }
-  function pctTxt(x) { return x === null || x === undefined ? '–' : (Math.round(x * 1000) / 10).toString().replace('.', ',') + ' %'; }
+  function pctTxt(x) { return x === null || x === undefined ? '–' : (Math.round(x * 1000) / 10).toString().replace('.', ',') + '\u00a0%'; }
   function afficherCatalogue() {
     var r = CAT.data, box = $('catCorps'); box.innerHTML = '';
     if (!r || !r.pieces.length) { box.appendChild(el('p', 'Catalogue vide.', 'vide')); return; }
@@ -1859,7 +1859,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var h = el('button', '', 'cmd-h'); h.type = 'button'; h.setAttribute('aria-expanded', CAT.ouvert === p.id ? 'true' : 'false');
     var g1 = el('div', '', 'cmd-titre');
     g1.appendChild(el('b', 'N°' + p.id + ' · ' + p.nom));
-    g1.appendChild(el('span', argent$(p.prix) + ' $' + (p.precisionFr ? ' ' + p.precisionFr : '') + ' · minimum ' + argent$(p.plancher) + ' $ · marge ' + pctTxt(p.marge), 'doux'));
+    g1.appendChild(el('span', argent$(p.prix) + '\u00a0$' + (p.precisionFr ? ' ' + p.precisionFr : '') + ' · minimum ' + argent$(p.plancher) + '\u00a0$ · marge\u00a0' + pctTxt(p.marge), 'doux'));
     h.appendChild(g1);
     var cls = { 'En vente': 't-gr', 'Réservée': 't-or', 'Vendue': 't-ok' }[p.statut] || 't-gr';
     var tg = el('span', p.statut + (p.aPublier ? ' · à publier' : ''), 'tag ' + cls); h.appendChild(tg);
