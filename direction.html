@@ -260,12 +260,22 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       </div>
     </div>
     <div data-vue="showroom" class="hidden">
+      <div class="filtres" id="srVue" role="tablist">
+        <button data-v="prix" class="on" type="button">Prix des pièces</button><button data-v="visites" type="button">Visites du site</button>
+      </div>
+      <div id="srPrix">
+        <div class="msg" id="mPrx"></div>
+        <div id="catCorps"><p class="vide">Chargement…</p></div>
+        <p class="doux" style="margin-top:12px">Onglet « 6. Catalogue showroom » du fichier Coût de production. Coût = matières réelles + forfait atelier ; plancher = coût ÷ (1 − marge cible). Le site ne reçoit que le prix affiché, le statut et la précision, jamais les coûts.</p>
+      </div>
+      <div id="srVisites" class="hidden">
       <div class="filtres" id="srPer" role="tablist">
         <button data-p="7" type="button">7 jours</button><button data-p="30" class="on" type="button">30 jours</button><button data-p="tout" type="button">Tout</button>
       </div>
       <div class="msg" id="mSr"></div>
       <div id="srCorps"><p class="vide">Chargement…</p></div>
       <p class="doux" style="margin-top:12px">Site showroom.lamano.africa : une page par pièce exposée (QR des fiches et du book) et une page par lieu. Une visite = une personne sur une page dans la journée. Chiffres repris du compteur toutes les heures.</p>
+      </div>
     </div>
   </section>
 
@@ -429,7 +439,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=35"></script>
+<script src="assets/app.js?v=36"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -515,7 +525,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     if (sous === 'personnel' && D) chargerPersonnel();
     if (sous === 'journee' && D) chargerJournee();
     if (sous === 'messages' && D) chargerMessages();
-    if (sous === 'showroom' && D) chargerShowroom();
+    if (sous === 'showroom' && D) { if (SR.vue === 'prix') chargerCatalogue(); else chargerShowroom(); }
     if (sous === 'paie' && D) chargerPaie();
     try { history.replaceState(null, '', '#' + espace + (sous ? '/' + sous : '')); } catch (e) {}
     window.scrollTo(0, 0);
@@ -1796,8 +1806,113 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     });
   });
 
-  /* ATELIER > SHOWROOM : visites du site showroom.lamano.africa (compteur GoatCounter lu par le script, 1 h en mémoire). */
-  var SR = { periode: '30' };
+  /* ATELIER > SHOWROOM : deux vues, « Prix des pièces » (catalogue, modifiable par la Direction, publié sur le site) et
+     « Visites du site » (compteur GoatCounter lu par le script, 1 h en mémoire). */
+  var SR = { periode: '30', vue: 'prix' };
+  document.querySelectorAll('#srVue button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      SR.vue = b.dataset.v;
+      document.querySelectorAll('#srVue button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('srPrix').classList.toggle('hidden', SR.vue !== 'prix'); $('srVisites').classList.toggle('hidden', SR.vue !== 'visites');
+      if (SR.vue === 'prix') chargerCatalogue(); else chargerShowroom();
+    });
+  });
+
+  /* Prix des pièces : onglet « 6. Catalogue showroom » (script : dirCatalogue, dirCatalogueModifier, dirPublierPrix). */
+  var CAT = { data: null, ouvert: '' };
+  function chargerCatalogue() {
+    appelVite('catalogue', 'dirCatalogue', function (e) { msg($('mPrx'), e, 'err'); }, function (r) { msg($('mPrx'), ''); CAT.data = r; afficherCatalogue(); });
+  }
+  function pctTxt(x) { return x === null || x === undefined ? '–' : (Math.round(x * 1000) / 10).toString().replace('.', ',') + ' %'; }
+  function afficherCatalogue() {
+    var r = CAT.data, box = $('catCorps'); box.innerHTML = '';
+    if (!r || !r.pieces.length) { box.appendChild(el('p', 'Catalogue vide.', 'vide')); return; }
+    var enVente = r.pieces.filter(function (p) { return p.statut !== 'Vendue'; });
+    var tot = enVente.reduce(function (t, p) { return t + p.prix; }, 0), cout = enVente.reduce(function (t, p) { return t + p.cout; }, 0);
+    var ch = el('div', '', 'chiffres'); ch.style.cssText = 'margin-bottom:12px;grid-template-columns:repeat(3,1fr);gap:8px';
+    [[argent$(tot) + ' $', 'Prix affichés'], [pctTxt(tot ? (tot - cout) / tot : null), 'Marge'], [String(r.pieces.length - enVente.length), 'Vendue(s)']].forEach(function (x) {
+      var d = el('div'); d.appendChild(el('b', x[0])); d.appendChild(el('span', x[1])); ch.appendChild(d);
+    });
+    box.appendChild(ch);
+    // Publication
+    var pub = el('div', '', 'carte'); pub.style.padding = '14px';
+    if (!r.jeton) pub.appendChild(el('p', 'Publication pas encore reliée : Alan doit ajouter le jeton GitHub dans le script Pointage (Propriétés du script > GITHUB_SHOWROOM_TOKEN).', 'doux'));
+    pub.appendChild(el('p', r.aPublier ? r.aPublier + ' pièce(s) modifiée(s) pas encore publiée(s) sur le site.' : 'Le site affiche les prix à jour.', r.aPublier ? '' : 'doux'));
+    if (r.publieLe) pub.appendChild(el('p', 'Dernière publication : ' + r.publieLe + '.', 'doux'));
+    var bp = el('button', '', 'btn'); bp.type = 'button'; bp.appendChild(LM.icone('check')); bp.appendChild(document.createTextNode('Publier les prix sur le site'));
+    bp.disabled = !r.jeton; var mp = el('div', '', 'msg');
+    bp.addEventListener('click', function () {
+      if (!confirm('Publier les prix et statuts actuels sur showroom.lamano.africa ?')) return;
+      bp.disabled = true; msg(mp, 'Publication…', 'info');
+      appel('dirPublierPrix', function (e) { bp.disabled = false; msg(mp, e, 'err'); }, function (x) {
+        CAT.data = x; cacheGarder('catalogue', x); afficherCatalogue();
+        msg($('mPrx'), 'Prix publiés. Le site se met à jour en 1 à 2 minutes.', 'ok'); setTimeout(function () { msg($('mPrx'), ''); }, 8000);
+      });
+    });
+    pub.appendChild(bp); pub.appendChild(mp); box.appendChild(pub);
+    r.pieces.forEach(function (p) { box.appendChild(carteCatalogue(p)); });
+  }
+  function carteCatalogue(p) {
+    var carte = el('div', '', 'cmd');
+    var h = el('button', '', 'cmd-h'); h.type = 'button'; h.setAttribute('aria-expanded', CAT.ouvert === p.id ? 'true' : 'false');
+    var g1 = el('div', '', 'cmd-titre');
+    g1.appendChild(el('b', 'N°' + p.id + ' · ' + p.nom));
+    g1.appendChild(el('span', argent$(p.prix) + ' $' + (p.precisionFr ? ' ' + p.precisionFr : '') + ' · marge ' + pctTxt(p.marge), 'doux'));
+    h.appendChild(g1);
+    var cls = { 'En vente': 't-gr', 'Réservée': 't-or', 'Vendue': 't-ok' }[p.statut] || 't-gr';
+    var tg = el('span', p.statut + (p.aPublier ? ' · à publier' : ''), 'tag ' + cls); h.appendChild(tg);
+    carte.appendChild(h);
+    var det = el('div', '', 'cmd-detail' + (CAT.ouvert === p.id ? '' : ' hidden'));
+    det.appendChild(el('p', 'Matières ' + argent$(p.matieres) + ' $ + forfait ' + (p.taille ? p.taille.toLowerCase() + ' ' : '') + argent$(p.forfait) + ' $ = coût ' + argent$(p.cout) + ' $ · plancher ' + argent$(p.plancher) + ' $.', 'doux'));
+    if (p.prix > 0 && p.prix < p.plancher) det.appendChild(el('p', 'Prix sous le plancher de ' + argent$(p.plancher - p.prix) + ' $ (marge cible ' + pctTxt(CAT.data.margeCible) + ').', 'c-rouge'));
+    var gr = el('div', '', 'grille');
+    function champ(lib, node) { var d = el('div'); d.appendChild(el('label', lib)); d.appendChild(node); gr.appendChild(d); return node; }
+    var pIn = document.createElement('input'); pIn.type = 'number'; pIn.inputMode = 'numeric'; pIn.min = '0'; pIn.step = '50'; pIn.value = p.prix || ''; champ('Prix affiché ($)', pIn);
+    var sSel = document.createElement('select'); ['En vente', 'Réservée', 'Vendue'].forEach(function (x) { sSel.appendChild(new Option(x, x)); }); sSel.value = p.statut; champ('Statut', sSel);
+    var fIn = document.createElement('input'); fIn.value = p.precisionFr; fIn.placeholder = 'ex. la paire'; fIn.maxLength = 40; champ('Précision (FR)', fIn);
+    var eIn = document.createElement('input'); eIn.value = p.precisionEn; eIn.placeholder = 'ex. the pair'; eIn.maxLength = 40; champ('Précision (EN)', eIn);
+    det.appendChild(gr);
+    var nIn = document.createElement('input'); nIn.value = p.note; nIn.placeholder = 'Note interne (pas sur le site)';
+    var dn = el('div'); dn.appendChild(el('label', 'Note')); dn.appendChild(nIn); det.appendChild(dn);
+    var marge = el('p', '', 'doux');
+    function majMarge() { var x = Number(pIn.value) || 0; marge.textContent = x ? 'Avec ' + argent$(x) + ' $ : marge ' + pctTxt((x - p.cout) / x) + (x < p.plancher ? ', sous le plancher.' : '.') : ''; }
+    pIn.addEventListener('input', majMarge);
+    det.appendChild(marge);
+    var actions = el('div', '', 'barre');
+    var enr = el('button', '', 'btn petit'); enr.type = 'button'; enr.appendChild(LM.icone('check')); enr.appendChild(document.createTextNode('Enregistrer')); actions.appendChild(enr);
+    var voir = el('button', '', 'btn petit clair'); voir.type = 'button'; voir.appendChild(document.createTextNode('Voir la page')); actions.appendChild(voir);
+    voir.addEventListener('click', function () { window.open((CAT.data.site || 'https://showroom.lamano.africa') + '/' + p.id + '/', '_blank', 'noopener'); });
+    det.appendChild(actions);
+    if (p.modifieLe) det.appendChild(el('p', 'Modifié le ' + p.modifieLe + (p.modifiePar ? ' par ' + p.modifiePar : '') + '.', 'doux'));
+    var m = el('div', '', 'msg'); det.appendChild(m);
+    carte.appendChild(det);
+    h.addEventListener('click', function () {
+      var ouvrir = det.classList.contains('hidden');
+      document.querySelectorAll('#catCorps .cmd-detail').forEach(function (x) { x.classList.add('hidden'); });
+      document.querySelectorAll('#catCorps .cmd-h').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); });
+      det.classList.toggle('hidden', !ouvrir); h.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+      CAT.ouvert = ouvrir ? p.id : '';
+    });
+    enr.addEventListener('click', function () {
+      var d = {};
+      if (String(Number(pIn.value) || 0) !== String(p.prix)) d.prix = pIn.value;
+      if (sSel.value !== p.statut) d.statut = sSel.value;
+      if (fIn.value.trim() !== p.precisionFr) d.precisionFr = fIn.value;
+      if (eIn.value.trim() !== p.precisionEn) d.precisionEn = eIn.value;
+      if (nIn.value.trim() !== p.note) d.note = nIn.value;
+      if (!Object.keys(d).length) { msg(m, 'Rien n\'a changé.', 'info'); return; }
+      if (d.prix !== undefined && Number(d.prix) > 0 && Number(d.prix) < p.plancher && !confirm('Ce prix est sous le plancher (' + argent$(p.plancher) + ' $). Enregistrer quand même ?')) return;
+      enr.disabled = true; msg(m, 'Enregistrement…', 'info');
+      appel('dirCatalogueModifier', p.id, d, function (e) { enr.disabled = false; msg(m, e, 'err'); }, function (x) {
+        CAT.data = x; cacheGarder('catalogue', x); CAT.ouvert = '';
+        afficherCatalogue();
+        msg($('mPrx'), 'Enregistré : N°' + p.id + '. Pense à publier pour mettre le site à jour.', 'ok'); setTimeout(function () { msg($('mPrx'), ''); }, 8000);
+      });
+    });
+    return carte;
+  }
+
+  /* Visites du site. */
   function chargerShowroom() {
     appelVite('showroom_' + SR.periode, 'dirStatsShowroom', SR.periode, function (e) { msg($('mSr'), e, 'err'); }, function (r) { msg($('mSr'), ''); afficherShowroom(r); });
   }
