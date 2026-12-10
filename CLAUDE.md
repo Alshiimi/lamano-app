@@ -49,3 +49,8 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
   après 20 s (liste `RELIRE` dans app.js). Toute nouvelle fonction de lecture doit y être ajoutée ; jamais un
   enregistrement (risque de doublon).
 - 10/12/2026 · L'Accueil Direction doit rester court : préférer une ligne compacte à une carte pour les petites infos.
+- 10/12/2026 · Onglets d'un espace : sur téléphone, tous visibles sans défilement caché (classes `.sous.c3` / `.sous.c4`
+  = grille 3 ou 4 colonnes sous 640 px). Au-delà de 4 onglets : `c3` (2 lignes). Ne pas remettre de barre qui défile.
+- 10/12/2026 · Tester l'app Direction dans le navigateur : le formulaire de connexion (matricule + code) n'est pas pris
+  par la connexion sécurisée du navigateur ; Alan doit se connecter lui-même dans le panneau navigateur.
+
