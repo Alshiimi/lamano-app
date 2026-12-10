@@ -62,7 +62,6 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <p id="consigne"></p>
       <button class="btn bleu hidden" id="btnScanner"><i class="ti ti-qrcode" aria-hidden="true"></i>Scanner le QR du bureau</button>
       <button class="btn hidden" id="btnPointer"></button>
-      <button class="btn clair hidden" id="btnDeplacement"><i class="ti ti-plane" aria-hidden="true"></i><span></span></button>
       <div class="msg" id="msgAction"></div>
     </div>
     <p style="text-align:center"><button class="lien" id="changer">Pas vous ? Changer de personne</button></p>
@@ -107,7 +106,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=31"></script>
+<script src="assets/app.js?v=32"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil', FILE = 'lamano_file';
@@ -170,23 +169,23 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     $('hArr').textContent = u.arrivee || '–';
     $('hSor').textContent = u.sortie || '–';
     var prochain = !u.arrivee ? 'Arrivée' : (!u.sortie ? 'Sortie' : '');
-    ['btnPointer', 'btnDeplacement', 'btnScanner', 'blocTravail'].forEach(function (x) { $(x).classList.add('hidden'); });
+    ['btnPointer', 'btnScanner', 'blocTravail'].forEach(function (x) { $(x).classList.add('hidden'); });
     LM.msg($('msgAction'), '');
     if (r.erreur) { $('consigne').textContent = r.erreur; }
     if (!prochain) { $('consigne').textContent = 'Journée terminée. Merci et à demain.'; return; }
-    if (prochain === 'Sortie') construireTravail(u);
-    if (r.qr && !r.erreur) {
+    if (prochain === 'Sortie' && !u.direction) construireTravail(u);
+    var sc = $('btnScanner'); sc.innerHTML = ''; sc.appendChild(LM.icone('qrcode'));
+    if (u.direction) {
+      // Direction : pointe de partout en un geste. Le scan reste possible pour le faire devant l'équipe.
+      $('consigne').textContent = r.qr && !r.erreur ? '' : 'Vous pouvez pointer d\'ici. Avec l\'équipe, vous pouvez aussi scanner le QR devant elle.';
+      boutonPointer(prochain);
+      if (!(r.qr && !r.erreur)) { sc.appendChild(document.createTextNode('Scanner le QR (devant l\'équipe)')); sc.className = 'btn clair'; }
+    } else if (r.qr && !r.erreur) {
       $('consigne').textContent = '';
-      var b = $('btnPointer'); b.innerHTML = ''; b.appendChild(LM.icone(prochain === 'Arrivée' ? 'login' : 'logout'));
-      b.appendChild(document.createTextNode(prochain === 'Arrivée' ? 'Pointer mon arrivée' : 'Pointer ma sortie'));
-      b.className = 'btn ' + (prochain === 'Arrivée' ? 'arrivee' : 'sortie');
+      boutonPointer(prochain);
     } else {
       if (!r.erreur) $('consigne').textContent = 'Pour pointer, scannez le code QR du bureau.';
-      $('btnScanner').classList.remove('hidden');
-    }
-    if (u.direction) {
-      $('btnDeplacement').querySelector('span').textContent = 'Pointer mon ' + prochain.toLowerCase() + ' « En déplacement »';
-      $('btnDeplacement').classList.remove('hidden');
+      sc.appendChild(document.createTextNode('Scanner le QR du bureau')); sc.className = 'btn bleu';
     }
     $('btnPointer').dataset.type = prochain;
     if (AUTO && r.qr && !r.erreur) {
@@ -194,9 +193,15 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var mn = function (hm) { var x = String(hm || '').split(':'); return Number(x[0]) * 60 + Number(x[1] || 0); };
       if (prochain === 'Arrivée') { LM.msg($('msgAction'), 'Pointage automatique de votre arrivée…', 'info'); pointer(false); }
       else if (u.fin && mn(new Date().toTimeString().slice(0, 5)) < mn(u.fin) - 30) LM.msg($('msgAction'), 'Il est tôt pour la sortie : appuyez sur « Pointer ma sortie » si vous partez vraiment.', 'info');
-      else if (travailChoisi()) { LM.msg($('msgAction'), 'Pointage automatique de votre sortie…', 'info'); pointer(false); }
+      else if (u.direction || travailChoisi()) { LM.msg($('msgAction'), 'Pointage automatique de votre sortie…', 'info'); pointer(false); }
       else LM.msg($('msgAction'), 'Choisissez le travail du jour, puis appuyez sur « Pointer ma sortie ».', 'info');
     }
+  }
+
+  function boutonPointer(prochain) {
+    var b = $('btnPointer'); b.innerHTML = ''; b.appendChild(LM.icone(prochain === 'Arrivée' ? 'login' : 'logout'));
+    b.appendChild(document.createTextNode(prochain === 'Arrivée' ? 'Pointer mon arrivée' : 'Pointer ma sortie'));
+    b.className = 'btn ' + (prochain === 'Arrivée' ? 'arrivee' : 'sortie');
   }
 
   /* MON ESPACE : ma semaine, documents, messages, mon compte. Données gardées sur le téléphone pour un affichage immédiat. */
@@ -337,13 +342,15 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   function arreterScan() { if (scanner) scanner.arreter(); $('blocScan').classList.add('hidden'); $('blocAction').classList.remove('hidden'); }
   $('btnStopScan').addEventListener('click', arreterScan);
 
-  function boutons(actifs) { $('btnPointer').disabled = !actifs; $('btnDeplacement').disabled = !actifs; }
+  function boutons(actifs) { $('btnPointer').disabled = !actifs; }
 
-  function pointer(deplacement) {
+  function pointer() {
     if (APERCU) return LM.msg($('msgAction'), 'Aperçu : rien n\'est enregistré.', 'info');
-    var type = $('btnPointer').dataset.type;
-    var d = { appareil: LM.lire(CLE), q: Q, type: type, deplacement: !!deplacement, heureAppareil: Date.now() };
-    if (type === 'Sortie') {
+    var type = $('btnPointer').dataset.type, dir = !!(etat && etat.user && etat.user.direction);
+    // Direction sans scan : envoyé comme « déplacement » (accepté aussi par l'ancien script), noté « Direction » par le nouveau.
+    var deplacement = dir && !(etat.qr && !etat.erreur);
+    var d = { appareil: LM.lire(CLE), q: deplacement ? '' : Q, type: type, deplacement: deplacement, heureAppareil: Date.now() };
+    if (type === 'Sortie' && !dir) {
       var c = travailChoisi();
       if (!c) { LM.msg($('msgAction'), 'Choisissez le travail du matin' + (etat.user.demi.length > 1 ? ' et de l\'après-midi.' : '.'), 'err'); return; }
       d.confirm = c.confirm; d.hsProjet = c.hsProjet;
@@ -368,7 +375,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     navigator.geolocation.getCurrentPosition(function (p) {
       d.lat = p.coords.latitude; d.lng = p.coords.longitude; d.acc = p.coords.accuracy; envoyer();
     }, function () {
-      if (deplacement) { envoyer(); return; }
+      if (dir) { envoyer(); return; } // Direction : la position n'est jamais obligatoire
       boutons(true);
       LM.msg($('msgAction'), 'Position introuvable. Autorisez la localisation pour ce site, puis réessayez.', 'err');
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
@@ -400,8 +407,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       LM.garder(CLE, r.appareil); charger();
     }, function (e) { $('btnConnexion').disabled = false; LM.msg($('msgConnexion'), LM.erreurTexte(e), 'err'); });
   });
-  $('btnPointer').addEventListener('click', function () { pointer(false); });
-  $('btnDeplacement').addEventListener('click', function () { pointer(true); });
+  $('btnPointer').addEventListener('click', function () { pointer(); });
   $('btnRetour').addEventListener('click', charger);
   ['changer', 'changer2'].forEach(function (id) {
     $(id).addEventListener('click', function () {
