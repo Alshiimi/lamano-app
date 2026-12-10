@@ -1,13 +1,26 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-10.1';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-10.2';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
+
+  // Lectures sans effet : si la demande se perd en route (elle n'arrive parfois jamais au serveur Google), on la renvoie
+  // une fois, au bout de 20 s, au lieu d'attendre 45 s et d'afficher « pas de réseau ». Les enregistrements ne sont jamais renvoyés.
+  var RELIRE = { terrainInit: 1, monEspace: 1, monDocument: 1, bureauEtat: 1, dirInit: 1, dirAccueil: 1, dirHistorique: 1, dirCaisse: 1,
+    dirClients: 1, dirCommandes: 1, dirJournee: 1, dirMessages: 1, dirPaie: 1, dirPaieJours: 1, dirPersonnel: 1, dirPrePaie: 1,
+    dirBonPrep: 1, dirChiffragePrep: 1, dirEspaceDe: 1, dirDocumentDe: 1 };
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
   function api(action) {
     var args = Array.prototype.slice.call(arguments, 1);
+    if (!RELIRE[action]) return envoi(action, args, 45000);
+    return envoi(action, args, 20000).catch(function (e) {
+      if (e.serveur) throw e;
+      return envoi(action, args, 30000);
+    });
+  }
+  function envoi(action, args, delai) {
     var ctrl = window.AbortController ? new AbortController() : null;
-    var minuteur = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
+    var minuteur = setTimeout(function () { if (ctrl) ctrl.abort(); }, delai);
     return fetch(URL_API, {
       method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -125,22 +138,28 @@
     return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
       .then(function (j) { return j && j.v && j.v !== VERSION ? j.v : ''; }, function () { return ''; });
   }
-  function mettreAJour() {
+  // Une mise à jour déjà tentée pour cette version il y a moins de 15 min n'est plus proposée : juste après une mise en
+  // ligne, le serveur de pages peut encore servir l'ancien fichier quelques minutes, et le bandeau revenait en boucle.
+  function dejaTentee(v) {
+    try { var t = JSON.parse(localStorage.getItem('lamano_maj') || 'null'); return t && t.v === v && Date.now() - t.quand < 15 * 60000; } catch (e) { return false; }
+  }
+  function mettreAJour(v) {
+    if (typeof v === 'string') try { localStorage.setItem('lamano_maj', JSON.stringify({ v: v, quand: Date.now() })); } catch (e) {}
     var u = location.pathname + '?maj=' + Date.now() + location.hash;
     location.replace(u);
   }
   function surveillerVersion(mode, peutRecharger) {
     function verifier() {
       nouvelleVersion().then(function (v) {
-        if (!v) return;
+        if (!v || dejaTentee(v)) return;
         if (mode === 'auto') {
-          var essai = setInterval(function () { if (!peutRecharger || peutRecharger()) { clearInterval(essai); mettreAJour(); } }, 5000);
+          var essai = setInterval(function () { if (!peutRecharger || peutRecharger()) { clearInterval(essai); mettreAJour(v); } }, 5000);
           return;
         }
         if (document.getElementById('bandeauMaj')) return;
         var b = document.createElement('div'); b.id = 'bandeauMaj'; b.className = 'bandeau-maj';
         b.appendChild(document.createTextNode('Nouvelle version de l\'app disponible.'));
-        var bt = document.createElement('button'); bt.textContent = 'Mettre à jour'; bt.addEventListener('click', mettreAJour);
+        var bt = document.createElement('button'); bt.textContent = 'Mettre à jour'; bt.addEventListener('click', function () { mettreAJour(v); });
         b.appendChild(bt);
         document.body.insertBefore(b, document.body.firstChild.nextSibling);
       });
