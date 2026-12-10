@@ -1,6 +1,6 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-10.3';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-10.4';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Lectures sans effet : si la demande se perd en route (elle n'arrive parfois jamais au serveur Google), on la renvoie
@@ -13,9 +13,21 @@
   function api(action) {
     var args = Array.prototype.slice.call(arguments, 1);
     if (!RELIRE[action]) return envoi(action, args, 45000);
-    return envoi(action, args, 20000).catch(function (e) {
-      if (e.serveur) throw e;
-      return envoi(action, args, 30000);
+    // Lecture « doublée » : un appel perdu reste bloqué sans jamais répondre (vu le 10/12/2026, plus de 2 min).
+    // On ne coupe pas l'appel lent : on en relance un 2e à 12 s, un 3e à 30 s ; la première réponse gagne.
+    return new Promise(function (ok, ko) {
+      var fini = false, lances = 0, echecs = 0, MAX = 3;
+      function lancer() {
+        if (fini || lances >= MAX) return;
+        lances++;
+        envoi(action, args, 40000).then(function (r) { if (!fini) { fini = true; ok(r); } }, function (e) {
+          if (fini) return;
+          if (e.serveur) { fini = true; ko(e); return; }
+          echecs++;
+          if (echecs >= MAX) { fini = true; ko(e); } else if (echecs >= lances) lancer();
+        });
+      }
+      lancer(); setTimeout(lancer, 12000); setTimeout(lancer, 30000);
     });
   }
   function envoi(action, args, delai) {
