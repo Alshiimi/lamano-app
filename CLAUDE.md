@@ -55,3 +55,6 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 - 10/12/2026 · Tester l'app Direction dans le navigateur : le formulaire de connexion (matricule + code) n'est pas pris
   par la connexion sécurisée du navigateur ; Alan doit se connecter lui-même dans le panneau navigateur.
 
+- 10/12/2026 · `direction.html` est long et partagé entre conversations : avant d'ajouter un `id` ou une variable,
+  vérifier qu'il n'existe pas déjà (`grep -n 'id="xxx"'`). Exemple : `mCat` servait déjà aux Catégories, le catalogue
+  du showroom utilise `mPrx` / `catCorps` / `CAT`.
