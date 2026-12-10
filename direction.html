@@ -261,7 +261,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     </div>
     <div data-vue="showroom" class="hidden">
       <div class="filtres" id="srPer" role="tablist">
-        <button data-p="7" type="button">7 jours</button><button data-p="30" class="on" type="button">30 jours</button><button data-p="tout" type="button">Depuis le début</button>
+        <button data-p="7" type="button">7 jours</button><button data-p="30" class="on" type="button">30 jours</button><button data-p="tout" type="button">Tout</button>
       </div>
       <div class="msg" id="mSr"></div>
       <div id="srCorps"><p class="vide">Chargement…</p></div>
@@ -1812,16 +1812,17 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var box = $('srCorps'); box.innerHTML = '';
     if (r.manque) { box.appendChild(el('p', 'Le compteur du site n\'est pas encore relié : le jeton GoatCounter doit être ajouté dans le script Pointage (Alan).', 'vide')); return; }
     var vuesPieces = r.pieces.reduce(function (t, p) { return t + p.vues; }, 0), pct = function (a, b) { return b ? Math.round(a * 100 / b) + ' %' : '–'; };
-    var ch = el('div', '', 'chiffres'); ch.style.marginBottom = '14px';
-    [[String(r.vues), 'Visites'], [String(r.demandes), 'Demandes (prix, sur mesure, contact)'], [pct(r.demandes, r.vues), 'Visites qui demandent']].forEach(function (x) {
+    var ch = el('div', '', 'chiffres'); ch.style.cssText = 'margin-bottom:14px;grid-template-columns:repeat(3,1fr);gap:8px';
+    [[String(r.vues), 'Visites'], [String(r.demandes), 'Demandes'], [pct(r.demandes, r.vues), 'Qui demandent']].forEach(function (x) {
       var d = el('div'); d.appendChild(el('b', x[0])); d.appendChild(el('span', x[1])); ch.appendChild(d);
     });
     box.appendChild(ch);
+    box.appendChild(el('p', 'Demandes = clics sur « Prix », « Sur mesure », WhatsApp ou appel.', 'doux'));
     // Par pièce
     var c1 = el('div', '', 'carte'); c1.appendChild(el('h2', 'Par pièce'));
     var max = Math.max.apply(null, r.pieces.map(function (p) { return p.vues; }).concat([1]));
     var tb = el('table'), th = el('tr');
-    ['N°', 'Pièce', 'Visites', 'Prix', 'Sur mesure'].forEach(function (t, i) { var c = el('th', t); if (i > 1) c.style.textAlign = 'right'; th.appendChild(c); });
+    ['N°', 'Pièce', 'Visites', 'Prix', 'Mesure'].forEach(function (t, i) { var c = el('th', t); if (i > 1) c.style.textAlign = 'right'; th.appendChild(c); });
     tb.appendChild(th);
     r.pieces.forEach(function (p) {
       var tr = el('tr'); tr.appendChild(el('td', p.id, 'doux'));
