@@ -42,14 +42,14 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   <!-- ACCUEIL -->
   <section id="e-accueil" class="hidden">
     <h1 id="titreJour"></h1>
-    <div class="carte hidden" id="monPt" style="margin-bottom:12px">
-      <div class="h2-barre"><h2>Mon pointage</h2><span class="doux" id="monPtEtat"></span></div>
-      <div class="barre">
-        <button class="btn petit" id="monPtBtn" type="button"></button>
-        <a class="btn clair petit" href="index.html"><i class="ti ti-qrcode" aria-hidden="true"></i>Scanner le QR devant l'équipe</a>
-      </div>
-      <div class="msg" id="mMonPt"></div>
+    <!-- Mon pointage : une seule ligne compacte (Direction) -->
+    <div class="hidden" id="monPt" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:6px 10px;border:1px solid var(--trait);border-radius:10px;background:var(--papier);font-size:14px">
+      <i class="ti ti-clock" aria-hidden="true"></i>
+      <span id="monPtEtat" style="flex:1;min-width:150px"></span>
+      <button class="btn petit" id="monPtBtn" type="button" style="padding:5px 10px"></button>
+      <a class="btn clair petit" href="index.html" title="Scanner le QR devant l'équipe" aria-label="Scanner le QR devant l'équipe" style="padding:5px 8px"><i class="ti ti-qrcode" aria-hidden="true"></i></a>
     </div>
+    <div class="msg" id="mMonPt" style="margin:-4px 0 10px;padding:8px 12px"></div>
     <div class="chiffres liens quatre" id="chiffres" style="margin-bottom:8px"></div>
     <p class="doux auj-info hidden" id="aujInfo"></p>
     <div id="zNouveau" class="hidden" style="margin-top:18px">
@@ -553,12 +553,13 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var m = moi();
     $('monPt').classList.toggle('hidden', !m || D.user.role !== 'DIRECTION');
     if (!m || D.user.role !== 'DIRECTION') return;
-    $('monPtEtat').textContent = 'Arrivée ' + (m.arrivee || '–') + ' · Sortie ' + (m.sortie || '–');
+    $('monPtEtat').textContent = 'Moi · arrivée ' + (m.arrivee || '–') + ' · sortie ' + (m.sortie || '–');
     var type = !m.arrivee ? 'Arrivée' : (!m.sortie ? 'Sortie' : ''), b = $('monPtBtn');
     b.classList.toggle('hidden', !type); b.disabled = false; b.dataset.type = type;
     if (!type) return;
     b.innerHTML = ''; b.appendChild(LM.icone(type === 'Arrivée' ? 'login' : 'logout'));
-    b.appendChild(document.createTextNode(type === 'Arrivée' ? 'Pointer mon arrivée' : 'Pointer ma sortie'));
+    b.appendChild(document.createTextNode(type === 'Arrivée' ? 'Arrivée' : 'Sortie'));
+    b.setAttribute('aria-label', type === 'Arrivée' ? 'Pointer mon arrivée' : 'Pointer ma sortie');
   }
   $('monPtBtn').addEventListener('click', function () {
     var b = $('monPtBtn'), type = b.dataset.type;
