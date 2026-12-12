@@ -61,3 +61,7 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 - 10/12/2026 · `direction.html` est long et partagé entre conversations : avant d'ajouter un `id` ou une variable,
   vérifier qu'il n'existe pas déjà (`grep -n 'id="xxx"'`). Exemple : `mCat` servait déjà aux Catégories, le catalogue
   du showroom utilise `mPrx` / `catCorps` / `CAT`.
+
+- 12/12/2026 · Les icônes (`assets/icones.css` + `icones.woff2`) sont un sous-ensemble de Tabler : une icône absente ne
+  s'affiche pas (vide, sans erreur). Avant d'utiliser `ti-xxx`, vérifier qu'elle existe : `grep -c 'ti-xxx' assets/icones.css`.
+  Exemple : `ti-share` n'existe pas, le bouton « Envoyer le lien » utilise `ti-brand-whatsapp`.
