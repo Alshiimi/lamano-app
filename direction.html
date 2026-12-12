@@ -654,8 +654,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       if (r.cdf && r.soldeActuelCdf) haut.appendChild(el('span', argent$(r.soldeActuelCdf) + ' FC', 'releve-cdf'));
       c.appendChild(haut);
       var lignesR = [['Entrées de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '+' + argent$(r.totaux.entree) + ' $', 'c-ok'], ['Sorties de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '−' + argent$(r.totaux.sortie) + ' $', 'c-rouge']];
-      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf)) lignesR.push(['Mouvements CDF du mois', '+' + argent$(r.totaux.entreeCdf) + ' / −' + argent$(r.totaux.sortieCdf) + ' FC', '',
-        r.tauxMoyen ? '≈ +' + argent$(Math.round(r.totaux.entreeCdf / r.tauxMoyen)) + ' / −' + argent$(Math.round(r.totaux.sortieCdf / r.tauxMoyen)) + ' $ au taux moyen' : '']);
+      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf)) lignesR.push(['Mouvements CDF', '+' + argent$(r.totaux.entreeCdf) + ' / −' + argent$(r.totaux.sortieCdf) + ' FC', '',
+        r.tauxMoyen ? '≈ +' + argent$(Math.round(r.totaux.entreeCdf / r.tauxMoyen)) + ' / −' + argent$(Math.round(r.totaux.sortieCdf / r.tauxMoyen)) + ' $' : '']);
       if (mois !== moisCourant() && r.soldeFin !== null) lignesR.push(['Solde à la fin du mois', argent$(r.soldeFin) + ' $', '']);
       if (r.tauxMoyen) lignesR.push(['Taux moyen des changes (30 derniers jours)', argent$(r.tauxMoyen) + ' FC pour 1 $', '']);
       lignesR.forEach(function (x) {
