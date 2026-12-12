@@ -409,7 +409,18 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <div class="carte" style="max-width:640px">
         <h2 id="compteNom"></h2>
         <p class="doux" id="compteSites"></p>
-        <a class="btn clair hidden" id="maCarte" target="_blank" rel="noopener" style="max-width:360px;margin-bottom:10px"><i class="ti ti-id-badge-2" aria-hidden="true"></i>Ma carte de contact</a>
+        <div class="hidden" id="blocCarte" style="max-width:360px;margin-bottom:10px">
+          <a class="btn clair" id="maCarte" target="_blank" rel="noopener"><i class="ti ti-id-badge-2" aria-hidden="true"></i>Ma carte de contact</a>
+          <div class="barre" style="margin:8px 0 0;flex-wrap:nowrap">
+            <button class="btn clair petit" id="partCarte" style="flex:1"><i class="ti ti-share" aria-hidden="true"></i>Envoyer le lien</button>
+            <button class="btn clair petit" id="qrCarteBt" style="flex:1" aria-expanded="false" aria-controls="qrCarte"><i class="ti ti-qrcode" aria-hidden="true"></i>Montrer le QR</button>
+          </div>
+          <div class="hidden" id="qrCarte" style="margin-top:10px;text-align:center">
+            <div id="qrCarteImg" style="background:#fff;padding:14px;border-radius:12px;width:min(260px,100%);margin:0 auto" role="img" aria-label="QR de ma carte de contact"></div>
+            <p class="doux" style="margin:8px 0 0">La personne en face scanne avec l'appareil photo de son téléphone.</p>
+          </div>
+          <div class="msg" id="mCarte"></div>
+        </div>
         <button class="btn clair" id="deconnexion" style="max-width:360px"><i class="ti ti-logout" aria-hidden="true"></i>Retirer mon nom de ce téléphone</button>
       </div>
       <div class="carte" style="max-width:640px">
@@ -562,7 +573,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       $('compteNom').textContent = d.user.nom;
       $('compteSites').textContent = 'Accès : ' + d.user.sites.join(', ') + '. Site affiché : ' + d.site + '.';
       $('versionScript').textContent = d.versionScript || 'ancienne version (à redéployer)';
-      if (d.user.carte) { $('maCarte').href = 'contact/#' + d.user.carte; $('maCarte').classList.remove('hidden'); }
+      if (d.user.carte) { $('maCarte').href = 'contact/#' + d.user.carte; $('blocCarte').classList.remove('hidden'); }
       remplirJour(); remplirMonPointage(); remplirAccueil(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
       if (!argentDemande || argent) { argentDemande = true; chargerAccueilArgent(); }
       if (!sansNavigation) { var h = location.hash.slice(1).split('/'); aller(h[0], h[1]); }
@@ -600,6 +611,32 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     if (!navigator.geolocation) return envoyer();
     navigator.geolocation.getCurrentPosition(function (p) { d.lat = p.coords.latitude; d.lng = p.coords.longitude; d.acc = p.coords.accuracy; envoyer(); },
       envoyer, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+
+  /* MON COMPTE : partager sa carte de contact (lien ou QR à scanner par la personne en face) */
+  function lienCarte() { return 'https://app.lamano.africa/contact/#' + encodeURIComponent(D.user.carte); }
+  $('partCarte').addEventListener('click', function () {
+    var url = lienCarte(), mz = $('mCarte'); msg(mz, '');
+    if (navigator.share) { navigator.share({ title: D.user.nom + ' · LaMano', text: 'Mes coordonnées LaMano :', url: url }).catch(function () { /* partage fermé */ }); return; }
+    var copie = function () { msg(mz, 'Lien copié : colle-le dans WhatsApp ou un e-mail.', 'ok'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(copie, function () { msg(mz, url, 'info'); });
+    else msg(mz, url, 'info');
+  });
+  var qrCarteFait = false;
+  $('qrCarteBt').addEventListener('click', function () {
+    var box = $('qrCarte'), bt = $('qrCarteBt'), ouvert = box.classList.toggle('hidden') === false;
+    bt.setAttribute('aria-expanded', String(ouvert));
+    bt.lastChild.textContent = ouvert ? 'Cacher le QR' : 'Montrer le QR';
+    if (!ouvert || qrCarteFait) return;
+    var dessiner = function () {
+      var q = qrcode(0, 'M'); q.addData(lienCarte()); q.make();
+      $('qrCarteImg').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); qrCarteFait = true;
+    };
+    if (typeof window.qrcode === 'function') return dessiner();
+    // qrcode.js chargé seulement ici, pour ne pas alourdir l'ouverture de l'app
+    var sc = document.createElement('script'); sc.src = 'assets/qrcode.js';
+    sc.onload = dessiner; sc.onerror = function () { msg($('mCarte'), 'QR indisponible (pas de connexion). Utilise « Envoyer le lien ».', 'err'); };
+    document.head.appendChild(sc);
   });
 
   /* ARGENT : caisse et banque (lecture) */
@@ -686,6 +723,12 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
           if (l.sortie) dr.appendChild(el('div', '−' + argent$(l.sortie) + ' $', 'c-rouge'));
           if (l.entreeCdf) dr.appendChild(el('div', '+' + argent$(l.entreeCdf) + ' FC', 'c-ok'));
           if (l.sortieCdf) dr.appendChild(el('div', '−' + argent$(l.sortieCdf) + ' FC', 'c-rouge'));
+          // Équivalent en dollars, pour information, au taux moyen des 30 derniers jours (pas pour un change : le $ est déjà sur la ligne)
+          var fc = (l.entreeCdf || 0) - (l.sortieCdf || 0);
+          if (fc && r.tauxMoyen && !l.entree && !l.sortie) {
+            var eq = Math.abs(fc) / r.tauxMoyen; eq = eq >= 10 ? Math.round(eq) : Math.round(eq * 100) / 100;
+            var ind = el('div', '≈ ' + argent$(eq) + ' $', 'doux'); ind.style.cssText = 'font-size:12px;font-weight:400'; dr.appendChild(ind);
+          }
           if (l.stock) dr.appendChild(el('div', 'Stock ' + argent$(l.stock) + ' $', 'doux'));
         }
         it.appendChild(dr); bloc.appendChild(it);
