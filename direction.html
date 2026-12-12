@@ -654,10 +654,16 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       if (r.cdf && r.soldeActuelCdf) haut.appendChild(el('span', argent$(r.soldeActuelCdf) + ' FC', 'releve-cdf'));
       c.appendChild(haut);
       var lignesR = [['Entrées de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '+' + argent$(r.totaux.entree) + ' $', 'c-ok'], ['Sorties de ' + NOMS_MOIS[Number(mois.slice(5)) - 1], '−' + argent$(r.totaux.sortie) + ' $', 'c-rouge']];
-      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf)) lignesR.push(['Mouvements CDF du mois', '+' + argent$(r.totaux.entreeCdf) + ' / −' + argent$(r.totaux.sortieCdf) + ' FC', '']);
+      if (r.cdf && (r.totaux.entreeCdf || r.totaux.sortieCdf)) lignesR.push(['Mouvements CDF du mois', '+' + argent$(r.totaux.entreeCdf) + ' / −' + argent$(r.totaux.sortieCdf) + ' FC', '',
+        r.tauxMoyen ? '≈ +' + argent$(Math.round(r.totaux.entreeCdf / r.tauxMoyen)) + ' / −' + argent$(Math.round(r.totaux.sortieCdf / r.tauxMoyen)) + ' $ au taux moyen' : '']);
       if (mois !== moisCourant() && r.soldeFin !== null) lignesR.push(['Solde à la fin du mois', argent$(r.soldeFin) + ' $', '']);
       if (r.tauxMoyen) lignesR.push(['Taux moyen des changes (30 derniers jours)', argent$(r.tauxMoyen) + ' FC pour 1 $', '']);
-      lignesR.forEach(function (x) { var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', x[0])); l.appendChild(el('b', x[1], x[2])); c.appendChild(l); });
+      lignesR.forEach(function (x) {
+        var l = el('div', '', 'releve-ligne'); l.appendChild(el('span', x[0]));
+        if (!x[3]) l.appendChild(el('b', x[1], x[2]));
+        else { var d = el('div'); d.style.textAlign = 'right'; d.appendChild(el('b', x[1], x[2])); var s = el('div', x[3], 'doux'); s.style.cssText = 'font-size:13px;white-space:nowrap'; d.appendChild(s); l.appendChild(d); }
+        c.appendChild(l);
+      });
       var box = $('caListe'); box.innerHTML = '';
       if (!r.lignes.length) { box.appendChild(el('p', 'Aucune opération en ' + r.nomMois + '.', 'vide')); return; }
       var jourPrec = '';
