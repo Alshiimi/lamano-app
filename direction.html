@@ -2037,7 +2037,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var d = el('div'); d.appendChild(el('b', x[0])); d.appendChild(el('span', x[1])); ch.appendChild(d);
     });
     box.appendChild(ch);
-    box.appendChild(el('p', 'Demandes = clics sur « Prix », « Sur mesure », WhatsApp ou appel.', 'doux'));
+    box.appendChild(el('p', 'Demandes = clics sur « Prix », « Sur mesure », WhatsApp, appel ou « Itinéraire » vers le showroom.', 'doux'));
     // Par pièce
     var c1 = el('div', '', 'carte'); c1.appendChild(el('h2', 'Par pièce'));
     var max = Math.max.apply(null, r.pieces.map(function (p) { return p.vues; }).concat([1]));
@@ -2058,6 +2058,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     c1.appendChild(tb);
     var l = r.lieu || {};
     c1.appendChild(el('p', 'Page Dines Design (toute la collection) : ' + (l.vues || 0) + ' visite(s), ' + (l.whatsapp || 0) + ' WhatsApp, ' + (l.appel || 0) + ' appel(s).', 'doux'));
+    var itin = r.pieces.reduce(function (t, p) { return t + (p.itineraire || 0); }, 0) + (l.itineraire || 0);
+    if (itin) c1.appendChild(el('p', itin + ' clic(s) sur « Itinéraire » pour venir au showroom.', 'doux'));
     var partages = r.pieces.reduce(function (t, p) { return t + p.partage; }, 0) + (l.partage || 0);
     if (partages) c1.appendChild(el('p', partages + ' partage(s) du lien par les visiteurs.', 'doux'));
     box.appendChild(c1);
