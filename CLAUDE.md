@@ -10,6 +10,9 @@ numéro : le bandeau « Mettre à jour » revient alors en boucle (c'est arrivé
 2. Attendre que le déploiement GitHub Pages de ce commit soit terminé (`gh run list -R Alshiimi/lamano-app`).
 3. Vérifier que le nouveau fichier est bien servi : ouvrir `https://app.lamano.africa/assets/app.js?v=N` (N = le
    nouveau numéro) sans cache et contrôler la `VERSION`. Passer par le navigateur si le shell n'a pas accès au site.
+   Depuis le 12/12/2026, Alan a autorisé les sites `*.lamano.africa` dans les réglages réseau : le shell peut vérifier
+   avec `curl`. Un refus « 403 connect_rejected » du proxy veut dire que la session a été ouverte avant ce réglage :
+   passer alors par le navigateur.
 4. **Second envoi : les pages** (`index.html`, `direction.html`, `bureau.html` avec `app.js?v=N`) **et `version.json`**
    (même valeur que `VERSION` dans app.js).
 5. Après le déploiement, recharger une page en ligne et vérifier que `LM.VERSION` = `version.json` et qu'aucun bandeau
