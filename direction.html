@@ -1956,7 +1956,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var h = el('button', '', 'cmd-h'); h.type = 'button'; h.setAttribute('aria-expanded', CAT.ouvert === p.id ? 'true' : 'false');
     var g1 = el('div', '', 'cmd-titre');
     g1.appendChild(el('b', 'N°' + p.id + ' · ' + p.nom));
-    g1.appendChild(el('span', argent$(p.prix) + '\u00a0$' + (p.precisionFr ? ' ' + p.precisionFr : '') + ' · minimum ' + argent$(p.plancher) + '\u00a0$ · marge\u00a0' + pctTxt(p.marge), 'doux'));
+    g1.appendChild(el('span', argent$(p.prix) + '\u00a0$' + (p.precisionFr ? ' ' + p.precisionFr : '') + (p.prixUnite ? ' (' + argent$(p.prixUnite) + '\u00a0$ l\'unité)' : '') + ' · minimum ' + argent$(p.plancher) + '\u00a0$ · marge\u00a0' + pctTxt(p.marge), 'doux'));
     h.appendChild(g1);
     var cls = { 'En vente': 't-gr', 'Réservée': 't-or', 'Vendue': 't-ok' }[p.statut] || 't-gr';
     var tg = el('span', p.statut + (p.aPublier ? ' · à publier' : ''), 'tag ' + cls); h.appendChild(tg);
@@ -1965,11 +1965,13 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var nego = CAT.data.negociation === undefined ? 0.05 : CAT.data.negociation;
     det.appendChild(el('p', 'Matières ' + argent$(p.matieres) + ' $ + forfait ' + (p.taille ? p.taille.toLowerCase() + ' ' : '') + argent$(p.forfait) + ' $ = coût ' + argent$(p.cout) + ' $.', 'doux'));
     det.appendChild(el('p', 'Prix minimum ' + argent$(p.plancher) + ' $ (prix affiché − négociation ' + pctTxt(nego) + ') · marge au prix minimum ' + pctTxt(p.margePlancher) + '.', 'doux'));
+    if (p.prixUnite) det.appendChild(el('p', 'À l\'unité : ' + argent$(p.prixUnite) + ' $, prix minimum ' + argent$(p.plancherUnite) + ' $. Sur le site, le prix à l\'unité passe en premier.', 'doux'));
     if (p.conseille) det.appendChild(el('p', 'Pour info, prix donné par la formule du Journal (marge cible ' + pctTxt(CAT.data.margeCible) + ') : ' + argent$(p.conseille) + ' $.', 'doux'));
     if (p.prix > 0 && p.plancher < p.cout) det.appendChild(el('p', 'Au prix minimum, la pièce est vendue à perte (' + argent$(p.cout - p.plancher) + ' $ sous le coût).', 'c-rouge'));
     var gr = el('div', '', 'grille');
     function champ(lib, node) { var d = el('div'); d.appendChild(el('label', lib)); d.appendChild(node); gr.appendChild(d); return node; }
     var pIn = document.createElement('input'); pIn.type = 'number'; pIn.inputMode = 'numeric'; pIn.min = '0'; pIn.step = '50'; pIn.value = p.prix || ''; champ('Prix affiché ($)', pIn);
+    var uIn = document.createElement('input'); uIn.type = 'number'; uIn.inputMode = 'numeric'; uIn.min = '0'; uIn.step = '25'; uIn.value = p.prixUnite || ''; uIn.placeholder = 'si vendu aussi à l\'unité'; champ('Prix à l\'unité ($)', uIn);
     var sSel = document.createElement('select'); ['En vente', 'Réservée', 'Vendue'].forEach(function (x) { sSel.appendChild(new Option(x, x)); }); sSel.value = p.statut; champ('Statut', sSel);
     var fIn = document.createElement('input'); fIn.value = p.precisionFr; fIn.placeholder = 'ex. la paire'; fIn.maxLength = 40; champ('Précision (FR)', fIn);
     var eIn = document.createElement('input'); eIn.value = p.precisionEn; eIn.placeholder = 'ex. the pair'; eIn.maxLength = 40; champ('Précision (EN)', eIn);
@@ -2001,6 +2003,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     enr.addEventListener('click', function () {
       var d = {};
       if (String(Number(pIn.value) || 0) !== String(p.prix)) d.prix = pIn.value;
+      if (String(Number(uIn.value) || 0) !== String(p.prixUnite || 0)) d.prixUnite = uIn.value;
       if (sSel.value !== p.statut) d.statut = sSel.value;
       if (fIn.value.trim() !== p.precisionFr) d.precisionFr = fIn.value;
       if (eIn.value.trim() !== p.precisionEn) d.precisionEn = eIn.value;
@@ -2037,7 +2040,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       var d = el('div'); d.appendChild(el('b', x[0])); d.appendChild(el('span', x[1])); ch.appendChild(d);
     });
     box.appendChild(ch);
-    box.appendChild(el('p', 'Demandes = clics sur « Prix », « Sur mesure », WhatsApp, appel ou « Itinéraire » vers le showroom.', 'doux'));
+    box.appendChild(el('p', 'Demandes = clics sur « Prix », « Sur mesure », WhatsApp, appel ou demande de localisation du showroom.', 'doux'));
     // Par pièce
     var c1 = el('div', '', 'carte'); c1.appendChild(el('h2', 'Par pièce'));
     var max = Math.max.apply(null, r.pieces.map(function (p) { return p.vues; }).concat([1]));
@@ -2059,7 +2062,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var l = r.lieu || {};
     c1.appendChild(el('p', 'Page Dines Design (toute la collection) : ' + (l.vues || 0) + ' visite(s), ' + (l.whatsapp || 0) + ' WhatsApp, ' + (l.appel || 0) + ' appel(s).', 'doux'));
     var itin = r.pieces.reduce(function (t, p) { return t + (p.itineraire || 0); }, 0) + (l.itineraire || 0);
-    if (itin) c1.appendChild(el('p', itin + ' clic(s) sur « Itinéraire » pour venir au showroom.', 'doux'));
+    if (itin) c1.appendChild(el('p', itin + ' demande(s) de localisation du showroom (WhatsApp).', 'doux'));
     var partages = r.pieces.reduce(function (t, p) { return t + p.partage; }, 0) + (l.partage || 0);
     if (partages) c1.appendChild(el('p', partages + ' partage(s) du lien par les visiteurs.', 'doux'));
     box.appendChild(c1);
