@@ -477,12 +477,22 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   function heureDe(ms) { return new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
   function bandeau(t) { $('bandeau').textContent = t || ''; $('bandeau').classList.toggle('hidden', !t); }
   // appelVite(cleCache, 'fonction', args..., siErreur, siOk) : siOk(donnée, ancienne) est appelé 1 ou 2 fois.
+  // En cas d'échec avec des données gardées : bandeau « données de HH:MM ». « Pas de réseau » seulement si c'est le
+  // réseau ; une erreur du serveur est affichée telle quelle. Le bandeau est retiré dès qu'une réponse fraîche arrive.
+  var bandeauVieux = false;
   function appelVite(k, nom) {
     var args = Array.prototype.slice.call(arguments, 2), ok = args.pop(), ko = args.pop(), c = cacheLire(k);
     if (c) ok(c.v, true);
     appel.apply(null, [nom].concat(args, [function (e) {
-      if (c) bandeau('Pas de réseau : données de ' + heureDe(c.t) + '. Réessaie plus tard.'); else ko(e);
-    }, function (r) { cacheGarder(k, r); ok(r, false); }]));
+      if (!c) { ko(e); return; }
+      bandeauVieux = true;
+      bandeau(/^Pas de connexion/.test(e) ? 'Pas de réseau : données de ' + heureDe(c.t) + '. Réessaie plus tard.'
+        : 'Données de ' + heureDe(c.t) + ', pas à jour : ' + e);
+    }, function (r) {
+      cacheGarder(k, r);
+      if (bandeauVieux) { bandeauVieux = false; bandeau(''); }
+      ok(r, false);
+    }]));
   }
   function aujourdhuiKin() { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Kinshasa' }); } catch (e) { return ''; } }
   function hasard() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }

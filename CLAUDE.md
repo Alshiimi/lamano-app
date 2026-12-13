@@ -65,3 +65,7 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 - 12/12/2026 · Les icônes (`assets/icones.css` + `icones.woff2`) sont un sous-ensemble de Tabler : une icône absente ne
   s'affiche pas (vide, sans erreur). Avant d'utiliser `ti-xxx`, vérifier qu'elle existe : `grep -c 'ti-xxx' assets/icones.css`.
   Exemple : `ti-share` n'existe pas, le bouton « Envoyer le lien » utilise `ti-brand-whatsapp`.
+
+- 13/12/2026 · `appelVite` : le bandeau « Pas de réseau » restait affiché après une réponse réussie, et masquait aussi
+  les erreurs du serveur (une erreur 404 de GoatCounter s'affichait « Pas de réseau »). Désormais : « Pas de réseau »
+  seulement pour le réseau, l'erreur du serveur sinon, et le bandeau est retiré dès qu'une réponse fraîche arrive.
