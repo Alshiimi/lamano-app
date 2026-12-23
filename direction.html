@@ -27,6 +27,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   <button data-e="reglages"><i class="ti ti-settings" aria-hidden="true"></i>Réglages</button>
 </nav>
 <main class="large">
+  <div class="carte hidden" id="bandeauEssai" role="note" style="background:#FAEEDA;color:#633806;border:1px solid #EF9F27"><b>Site d'essai TST</b> : tout ce que tu fais ici va dans les copies de test, rien ne touche Kinshasa. Seul le bouton « Arrivée » (ton propre pointage) reste à Kinshasa : ne l'utilise pas ici. <a href="direction.html" style="color:#633806">Revenir à Kinshasa</a></div>
   <div class="carte" id="chargement">Chargement…</div>
   <div class="carte hidden" id="erreur"></div>
 
@@ -557,18 +558,21 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   });
 
   var argentDemande = false;
+  // Site choisi par l'adresse (direction.html?site=TST, site d'essai du module C2.3) ; sinon le site par défaut du compte.
+  var SITE_URL = (function () { try { return (new URLSearchParams(location.search).get('site') || '').toUpperCase().replace(/[^A-Z]/g, ''); } catch (e) { return ''; } })();
+  var CLE_INIT = SITE_URL ? 'init_' + SITE_URL : 'init';
   function charger(apres) {
     if (!LM.lire(CLE)) { $('chargement').classList.add('hidden'); $('connexion').classList.remove('hidden'); return; }
     // Ouverture de l'app : la dernière situation du jour s'affiche tout de suite, la fraîche suit.
-    var c = !apres && !D ? cacheLire('init') : null;
+    var c = !apres && !D ? cacheLire(CLE_INIT) : null;
     if (c && c.v && c.v.jour && c.v.jour.date === aujourdhuiKin()) { appliquerInit(c.v, false, false); bandeau('Mise à jour…'); } else c = null;
-    appel('dirInit', '', function (e) {
+    appel('dirInit', SITE_URL, function (e) {
       if (c) { bandeau('Pas de réponse du serveur : situation de ' + heureDe(c.t) + '. Réessaie dans un instant.'); return; }
       $('chargement').classList.add('hidden');
       if (e.indexOf('non reconnu') >= 0) { LM.garder(CLE, ''); $('connexion').classList.remove('hidden'); return; }
       $('erreur').classList.remove('hidden'); $('erreur').textContent = e;
     }, function (d) {
-      cacheGarder('init', d); bandeau('');
+      cacheGarder(CLE_INIT, d); bandeau('');
       appliquerInit(d, !!apres || !!c, !!apres);
     });
   }
@@ -578,6 +582,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       $('qui').textContent = d.user.nom;
       $('compteNom').textContent = d.user.nom;
       $('compteSites').textContent = 'Accès : ' + d.user.sites.join(', ') + '. Site affiché : ' + d.site + '.';
+      $('bandeauEssai').classList.toggle('hidden', d.site !== 'TST');
       $('versionScript').textContent = d.versionScript || 'ancienne version (à redéployer)';
       if (d.user.carte) { $('maCarte').href = 'contact/#' + d.user.carte; $('blocCarte').classList.remove('hidden'); }
       remplirJour(); remplirMonPointage(); remplirAccueil(); remplirPlanning(); remplirValider(); remplirAbsences(); remplirPersonnes(); remplirCat(); remplirPaie(); remplirBornes();
