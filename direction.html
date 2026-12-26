@@ -15,6 +15,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/icones.css?v=31">
 <link rel="stylesheet" href="assets/app.css?v=32">
+<style>.plan-lieu { display: block; width: 100%; min-width: 130px; margin-top: 6px; font-size: 14px; padding: 6px; }</style>
 </head>
 <body class="dir">
 <header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui">Direction</span></div></header>
@@ -141,8 +142,13 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
           <span id="toutSur"></span>
           <button class="btn clair petit" id="appliquerTous">Tout le monde sur ce travail</button>
         </div>
+        <div class="barre" id="barreLieu">
+          <select id="toutLieu" aria-label="Lieu pour tout le monde"></select>
+          <button class="btn clair petit" id="lieuTous" type="button">Tout le monde à ce lieu</button>
+        </div>
         <div class="defile"><table><thead><tr><th>Nom</th><th id="thM">Matin</th><th id="thA">Après-midi</th></tr></thead><tbody id="tPlan"></tbody></table></div>
         <p class="doux pp-aide">« + projet » : jusqu'à 3 projets dans la même demi-journée, temps partagé à parts égales (corrigible dans Journée).</p>
+        <p class="doux" id="aidePlanLieu">Lieu : la personne y reste affectée les jours suivants, jusqu'à ce que tu le changes. Au chantier, elle pointe avec le QR du chantier.</p>
         <button class="btn" id="enrPlan" style="max-width:360px">Enregistrer le planning</button>
         <div class="msg" id="mPlan"></div>
       </div>
@@ -171,16 +177,34 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       <div id="msListe"><p class="vide">Chargement…</p></div>
     </div>
     <div data-vue="absences" class="hidden">
+      <div class="carte" id="carteAf">
+        <h2>Affecter à un lieu</h2>
+        <p class="doux">Coche une ou plusieurs personnes. Au chantier, elles pointent avec le QR du chantier.</p>
+        <div class="grille">
+          <div><label for="afLieu">Lieu</label><select id="afLieu"></select></div>
+          <div><label for="afDu">À partir du</label><input type="date" id="afDu"></div>
+        </div>
+        <div id="afFin">
+          <label class="coche-l"><input type="checkbox" id="afSansFin" checked> Jusqu'à nouvel ordre (durée inconnue)</label>
+          <div id="blocAfAu" class="hidden" style="max-width:360px"><label for="afAu">Dernier jour</label><input type="date" id="afAu"></div>
+        </div>
+        <div class="barre" style="margin-top:12px">
+          <button class="btn clair petit" id="afTous" type="button">Tout cocher</button>
+          <button class="btn clair petit" id="afAucun" type="button">Tout décocher</button>
+        </div>
+        <div id="afListe" class="liste-coches"></div>
+        <button class="btn" id="enrAf" type="button" style="max-width:360px">Affecter</button>
+        <div class="msg" id="mAf"></div>
+      </div>
       <div class="carte">
-        <h2>Déclarer une absence ou une mission</h2>
+        <h2>Déclarer une absence</h2>
         <div class="grille">
           <div><label for="aPers">Personne</label><select id="aPers"></select></div>
           <div><label for="aType">Type</label><select id="aType">
-            <option>Autorisée</option><option>Maladie</option><option>Non autorisée</option><option>Mise à pied</option><option>Mission</option><option>Déplacement</option><option>Longue absence</option>
+            <option>Autorisée</option><option>Maladie</option><option>Non autorisée</option><option>Mise à pied</option><option>Déplacement</option><option>Longue absence</option>
           </select></div>
           <div><label for="aDu">Du</label><input type="date" id="aDu"></div>
           <div><label for="aAu">Au (facultatif)</label><input type="date" id="aAu"><div class="doux" id="aideAu"></div></div>
-          <div id="blocLieu" class="hidden"><label for="aLieu">Lieu de la mission</label><select id="aLieu"></select></div>
           <div><label for="aMotif">Motif</label><input id="aMotif" placeholder="Facultatif"></div>
         </div>
         <button class="btn" id="enrAbs" style="max-width:360px">Enregistrer</button>
@@ -1421,7 +1445,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var maintenant = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' });
     if (D.aValider.length) items.push(['checklist', D.aValider.length + ' pointage(s) à vérifier', 'equipe', 'presences', D.aValider.map(function (x) { return x.cle; })]);
     if (D.messages) items.push(['message', D.messages + ' message(s) de l\'équipe sans réponse', 'equipe', 'messages', ['msg|' + D.messages]]);
-    var ouvriers = D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; });
+    var ouvriers = D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !absent(g); });
     var sansPlan = ouvriers.filter(function (g) { return !g.planJ[0]; }).length;
     if (j.ouvre && sansPlan) items.push(['layout-list', 'Planning du jour : ' + sansPlan + ' ouvrier(s) sans travail prévu', 'equipe', 'planning', ['plan|' + j.date]]);
     D.absences.filter(function (a) { return a.type === 'Maladie' && a.certificat !== 'Oui'; }).forEach(function (a) {
@@ -1561,13 +1585,14 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       tr.appendChild(el('td', g.sortie || '–'));
       var tdS = el('td', '', 'cache-mobile');
       if (g.arrivee) { tdS.appendChild(tag('Présent', 't-ok')); pres++; }
-      else if (g.absence) { tdS.appendChild(tag(g.absence, 't-gr')); abs++; }
+      else if (absent(g)) { tdS.appendChild(tag(g.absence, 't-gr')); abs++; }
       else { tdS.appendChild(tag('Pas encore arrivé', 't-err')); nd++; }
       tr.appendChild(tdS);
+      if (g.mission) tdN.appendChild(el('div', nomLieu(g.lieuJ), 'doux'));
       // Sur téléphone, la colonne Situation est masquée : la situation passe sous le nom.
       if (tdS.firstChild) { var sm = tdS.firstChild.cloneNode(true); var w = el('div', '', 'seul-mobile'); w.appendChild(sm); tdN.appendChild(w); }
       var tdB = el('td');
-      if (!g.arrivee && !g.absence && g.role !== 'DIRECTION') {
+      if (!g.arrivee && !absent(g) && g.role !== 'DIRECTION') {
         // Raccourci vers « Marquer présents (sans heure) » avec la personne déjà cochée.
         var bp = el('button', 'Présent', 'btn clair petit');
         bp.addEventListener('click', function () {
@@ -1670,7 +1695,12 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION'; }).forEach(function (g) {
       var tr = el('tr'); tr.dataset.m = g.matricule;
       var td = el('td', g.nom);
-      if (g.absence) { td.appendChild(el('br')); td.appendChild(tag(g.absence, 't-gr')); }
+      if (absent(g)) { td.appendChild(el('br')); td.appendChild(tag(g.absence, 't-gr')); }
+      if (D.lieux.length > 1) {
+        var sl = document.createElement('select'); sl.className = 'plan-lieu'; sl.setAttribute('aria-label', 'Lieu de ' + g.nom);
+        D.lieux.forEach(function (x) { sl.appendChild(new Option(x.nom, x.code)); });
+        sl.value = g.lieuJ || lieuBase(); sl.dataset.avant = sl.value; td.appendChild(sl);
+      }
       if (g.hsJ) { td.appendChild(el('br')); td.appendChild(tag('HS ' + String(g.hsJ.heures).replace('.', ',') + ' h', 't-or')); }
       tr.appendChild(td);
       demi.forEach(function (d, i) {
@@ -1681,11 +1711,12 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       t.appendChild(tr);
     });
     poserChoix('toutSur', '');
+    $('barreLieu').classList.toggle('hidden', D.lieux.length < 2); $('aidePlanLieu').classList.toggle('hidden', D.lieux.length < 2);
     remplirHs();
   }
   function remplirHs() {
     var s = $('hsPers'), v = s.value; s.innerHTML = '';
-    D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !g.absence; }).forEach(function (g) { s.appendChild(new Option(g.nom, g.matricule)); });
+    D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION' && !absent(g); }).forEach(function (g) { s.appendChild(new Option(g.nom, g.matricule)); });
     if (v) s.value = v;
     if (!$('hsProjet').classList.contains('choix-projet')) poserChoix('hsProjet', '');
     var box = $('hsListe'); box.innerHTML = '';
@@ -1723,16 +1754,21 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     var v = $('toutSur').value; if (!v) return;
     document.querySelectorAll('#tPlan .plan-cellule').forEach(function (z) { z.poser(v); });
   });
+  $('lieuTous').addEventListener('click', function () {
+    document.querySelectorAll('#tPlan .plan-lieu').forEach(function (x) { x.value = $('toutLieu').value; });
+    msg($('mPlan'), 'Lieu mis pour tout le monde : ' + nomLieu($('toutLieu').value) + '. Vérifie puis enregistre.', 'info');
+  });
   $('enrPlan').addEventListener('click', function () {
     var lignes = [];
     document.querySelectorAll('#tPlan tr').forEach(function (tr) {
       var l = { matricule: tr.dataset.m, demi: {} };
       tr.querySelectorAll('.plan-cellule').forEach(function (z) { l.demi[z.dataset.demi] = z.valeur(); });
+      var sl = tr.querySelector('.plan-lieu'); if (sl && sl.value !== sl.dataset.avant) l.lieu = sl.value; // seulement si changé
       lignes.push(l);
     });
     $('enrPlan').disabled = true; msg($('mPlan'), 'Enregistrement…', 'info');
     appel('dirEnregistrerPlanning', D.site, D.jour.date, lignes, function (e) { $('enrPlan').disabled = false; msg($('mPlan'), e, 'err'); },
-      function (r) { $('enrPlan').disabled = false; msg($('mPlan'), 'Planning enregistré (' + r.n + ' case(s) modifiée(s)).', 'ok'); charger(true); });
+      function (r) { $('enrPlan').disabled = false; msg($('mPlan'), 'Planning enregistré (' + r.n + ' case(s) modifiée(s)).' + (r.msgLieux ? ' ' + r.msgLieux : ''), 'ok'); charger(true); });
   });
 
   /* ÉQUIPE > JOURNÉE : validation du soir, une carte par ouvrier (projets par demi-journée, heures sup.). */
@@ -2123,18 +2159,60 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       function (r) { $('enrVal').disabled = false; msg($('mVal'), r.n + ' décision(s) enregistrée(s).', 'ok'); charger(true); });
   });
 
+  // Lieux : le lieu de base (atelier) se pointe sans affectation ; les autres demandent une affectation (mission).
+  var afPret = false;
+  function lieuBase() { var b = D.lieux.filter(function (x) { return x.base; })[0] || D.lieux.filter(function (x) { return x.code === 'ATELIER'; })[0] || D.lieux[0]; return b ? b.code : ''; }
+  function nomLieu(c) { var l = D.lieux.filter(function (x) { return x.code === c; })[0]; return l ? l.nom : c; }
+  function absent(g) { return g.absence && !g.mission; } // affecté à un chantier = au travail, pas absent
+  function remplirAf() {
+    var box = $('afListe'), coches = {};
+    Array.prototype.forEach.call(box.querySelectorAll('input:checked'), function (c) { coches[c.value] = 1; }); box.innerHTML = '';
+    D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION'; }).forEach(function (g) {
+      var lab = el('label', '', 'coche'), c = document.createElement('input'), d = el('span', g.nom);
+      c.type = 'checkbox'; c.value = g.matricule; c.checked = !!coches[g.matricule];
+      d.appendChild(el('div', nomLieu(g.lieuJ || lieuBase()) + (absent(g) ? ' · ' + g.absence : ''), 'doux'));
+      lab.appendChild(c); lab.appendChild(d); box.appendChild(lab);
+    });
+    afEtat();
+  }
+  function afEtat() {
+    var ret = $('afLieu').value === lieuBase();
+    $('afFin').classList.toggle('hidden', ret);
+    $('blocAfAu').classList.toggle('hidden', $('afSansFin').checked);
+    $('enrAf').textContent = ret ? 'Retour à l\'atelier' : 'Affecter';
+  }
+  function afCocher(v) { Array.prototype.forEach.call($('afListe').querySelectorAll('input'), function (c) { c.checked = v; }); }
+  $('afLieu').addEventListener('change', afEtat); $('afSansFin').addEventListener('change', afEtat);
+  $('afTous').addEventListener('click', function () { afCocher(true); }); $('afAucun').addEventListener('click', function () { afCocher(false); });
+  $('enrAf').addEventListener('click', function () {
+    var ms = Array.prototype.map.call($('afListe').querySelectorAll('input:checked'), function (c) { return c.value; });
+    var ret = $('afLieu').value === lieuBase(), au = ret || $('afSansFin').checked ? '' : $('afAu').value;
+    if (!ms.length) return msg($('mAf'), 'Coche au moins une personne.', 'err');
+    if (!$('afDu').value) return msg($('mAf'), 'Choisis la date de début.', 'err');
+    if (!ret && !$('afSansFin').checked && !au) return msg($('mAf'), 'Choisis le dernier jour, ou coche « Jusqu\'à nouvel ordre ».', 'err');
+    var b = $('enrAf'); b.disabled = true; msg($('mAf'), 'Enregistrement…', 'info');
+    appel('dirAffecter', D.site, { matricules: ms, lieu: $('afLieu').value, du: $('afDu').value, au: au }, function (e) { b.disabled = false; msg($('mAf'), e, 'err'); }, function (r) {
+      b.disabled = false; msg($('mAf'), r.msg, r.ok ? 'ok' : 'err');
+      if (r.ok) { afCocher(false); charger(true); }
+    });
+  });
+
   function remplirPersonnes() {
     ['aPers', 'pPers'].forEach(function (id) {
       var s = $(id), v = s.value; s.innerHTML = '';
       D.gens.filter(function (g) { return g.pointe; }).forEach(function (g) { s.appendChild(new Option(g.nom + ' (' + g.matricule + ')', g.matricule)); });
       if (v) s.value = v;
     });
-    ['aLieu', 'pLieu', 'mpLieu'].forEach(function (id) {
+    ['pLieu', 'mpLieu', 'afLieu', 'toutLieu'].forEach(function (id) {
       var l = $(id), v = l.value; l.innerHTML = '';
       D.lieux.forEach(function (x) { l.appendChild(new Option(x.nom, x.code)); });
       if (v) l.value = v;
     });
     if (!$('aDu').value) $('aDu').value = D.jour.date;
+    if (!$('afDu').value) $('afDu').value = D.jour.date;
+    if (!afPret) { afPret = true; var ch = D.lieux.filter(function (x) { return x.code !== lieuBase(); })[0]; if (ch) { $('afLieu').value = ch.code; $('toutLieu').value = ch.code; } }
+    $('carteAf').classList.toggle('hidden', D.lieux.length < 2);
+    remplirAf();
     if (!$('mpDate').value) $('mpDate').value = D.jour.date;
     $('mpDate').max = D.jour.date;
     // Liste à cocher : on garde les coches entre deux rechargements.
@@ -2143,7 +2221,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     D.gens.filter(function (g) { return g.pointe && g.role !== 'DIRECTION'; }).forEach(function (g) {
       var lab = document.createElement('label'); lab.className = 'coche';
       var c = document.createElement('input'); c.type = 'checkbox'; c.value = g.matricule; c.checked = !!coches[g.matricule];
-      lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + g.nom + (g.arrivee ? ' (aujourd\'hui : présent)' : g.absence ? ' (aujourd\'hui : ' + g.absence + ')' : '')));
+      lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + g.nom + (g.arrivee ? ' (aujourd\'hui : présent)' : absent(g) ? ' (aujourd\'hui : ' + g.absence + ')' : '')));
       box.appendChild(lab);
     });
   }
@@ -2159,11 +2237,10 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     });
   });
   $('aType').addEventListener('change', function () {
-    $('blocLieu').classList.toggle('hidden', $('aType').value !== 'Mission');
     $('aideAu').textContent = $('aType').value === 'Longue absence' ? 'Vide = jusqu\'à nouvel ordre. Aucune alerte pendant la période.' : '';
   });
   $('enrAbs').addEventListener('click', function () {
-    var a = { matricule: $('aPers').value, type: $('aType').value, du: $('aDu').value, au: $('aAu').value, lieu: $('aType').value === 'Mission' ? $('aLieu').value : '', motif: $('aMotif').value };
+    var a = { matricule: $('aPers').value, type: $('aType').value, du: $('aDu').value, au: $('aAu').value, lieu: '', motif: $('aMotif').value };
     appel('dirAjouterAbsence', D.site, a, function (e) { msg($('mAbs'), e, 'err'); }, function (r) {
       if (!r.ok) return msg($('mAbs'), r.msg, 'err');
       msg($('mAbs'), 'Enregistré.', 'ok'); $('aMotif').value = ''; $('aAu').value = ''; charger(true);
@@ -2179,10 +2256,10 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   // Une absence avec ses boutons (liste Absences, et Historique). m : zone de message ; apres : ce qu'on recharge.
   function itemAbsence(a, m, apres) {
       var it = el('div', '', 'item');
-      var h = el('div', '', 'h'); var hn = el('span', a.nom + ' · ' + a.type + (a.lieu ? ' (' + a.lieu + ')' : ''));
+      var h = el('div', '', 'h'); var hn = el('span', a.nom + ' · ' + a.type + (a.lieu ? ' (' + nomLieu(a.lieu) + ')' : ''));
       if (a.passee) { hn.appendChild(document.createTextNode(' ')); hn.appendChild(tag('Passée', 't-gr')); }
       h.appendChild(hn);
-      h.appendChild(el('span', a.du + (a.au && a.au !== a.du ? ' → ' + a.au : (!a.au && a.type === 'Longue absence' ? ' → nouvel ordre' : '')))); it.appendChild(h);
+      h.appendChild(el('span', a.du + (a.au && a.au !== a.du ? ' → ' + a.au : (!a.au && (a.type === 'Longue absence' || a.type === 'Mission') ? ' → nouvel ordre' : '')))); it.appendChild(h);
       var c = el('div', '', 'barre');
       function bouton(t, action, conf) {
         var b = el('button', t, 'btn clair petit');
@@ -2191,6 +2268,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       }
       if (a.type === 'Maladie' && a.certificat !== 'Oui') bouton('Certificat reçu', 'certificat');
       if (a.type === 'Longue absence') bouton('De retour', 'terminer');
+      if (a.type === 'Mission' && !a.passee && a.du <= D.jour.date) bouton('Fin de mission', 'terminer', 'Terminer la mission de ' + a.nom + ' ? Dès aujourd\'hui, il pointe à l\'atelier.');
       // Changer la fin : prolonger (encore malade demain) ou raccourcir, sans créer de nouvelle ligne.
       var bf = el('button', 'Changer la fin', 'btn clair petit'); c.appendChild(bf);
       bouton('Annuler', 'annuler', 'Annuler cette ligne ?');

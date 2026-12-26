@@ -46,6 +46,10 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 26/12/2026 · Lieu d'une personne (`g.lieuJ`, script v5.2) : `g.absence` contient aussi « Mission (…) ». Pour savoir si quelqu'un est
+  vraiment absent, utiliser `absent(g)`, jamais `g.absence` seul : une équipe affectée à un chantier travaille (elle doit rester dans le
+  planning, les heures sup. et les « Pas encore arrivé »). Le lieu de base (`base: true`) = atelier ; nom affiché par `nomLieu(code)`.
+  Tester une page sans connexion : Playwright avec un faux `dirInit` (requêtes vers script.google.com interceptées), largeur 390 px.
 - 10/12/2026 · Bandeau de mise à jour en boucle : cause = pages poussées en même temps que app.js (voir plus haut).
   Garde-fou ajouté dans app.js : une mise à jour déjà tentée pour la même version n'est plus proposée pendant 15 min.
 - 10/12/2026 · Certains appels au script se perdent : la requête reste bloquée sans jamais répondre (mesuré : plus de
