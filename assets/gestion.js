@@ -82,6 +82,12 @@
     if (v !== undefined && v !== null) { s.value = v; if (s.selectedIndex < 0) s.selectedIndex = 0; }
     return s;
   }
+  // Remplace les choix d'une liste (réponse fraîche arrivée) sans perdre ce que la personne a choisi.
+  function remplir(s, options, v) {
+    var garde = v || s.value, premier = s.options[0]; s.textContent = ''; s.appendChild(premier);
+    options.forEach(function (o) { s.appendChild(new Option(o.t, o.v)); });
+    s.value = garde; if (s.selectedIndex < 0) s.selectedIndex = 0;
+  }
   // Boutons à choix unique : choix([[valeur, texte]…], valeur, quandChange). La valeur courante est dans .v
   function choix(l, v, f, nom) {
     var z = h('div', { class: 'g-choix', role: 'group', 'aria-label': nom || 'Choix' });
@@ -141,10 +147,11 @@
       if (ko) ko(e); else vider($('vue')).appendChild(carte(h('b', {}, 'Impossible de charger'), h('div', {}, e.message), btn('Réessayer', afficher, 'clair')));
     });
   }
-  // Pour un formulaire : une seule fois, avec ce qu'on a (moins de 12 h), sinon on attend ; rafraîchi en silence.
-  function une(k) {
-    var c = garde(k), frais = charger(k);
-    if (c && Date.now() - c.t < 12 * 36e5) { frais.catch(function () {}); return Promise.resolve(c.v); }
+  // Pour un formulaire : tout de suite avec ce qu'on a (moins de 12 h), puis « maj(données) » quand la réponse fraîche arrive (une vente
+  // faite sur un autre téléphone doit apparaître dans la liste). maj = 0 : attendre la réponse fraîche (prix et statut d'une pièce).
+  function une(k, maj) {
+    var c = garde(k), v = VUE, frais = charger(k);
+    if (maj !== 0 && c && Date.now() - c.t < 12 * 36e5) { frais.then(function (r) { if (maj && v === VUE) maj(r); }, function () {}); return Promise.resolve(c.v); }
     return frais.catch(function (e) { if (c) return c.v; throw e; });
   }
   function bande(t, reseau) { var b = vider($('bande')); if (!t && navigator.onLine === false) { t = 'Pas de réseau, tu peux continuer'; reseau = true; } if (t) b.appendChild(h('div', { class: 'g-bande' }, reseau && ic('cloud', 20), h('span', {}, t))); }
@@ -339,7 +346,8 @@
   ECRANS.demander = { menu: ongletArgent, droit: 'dirBonEnregistrer', f: function (z) {
     var v = VUE, dem = demandeToujours(); if (U.encaisseSeulement) return aller('accueil');
     mettre(z, [rang(h('h1', {}, dem ? 'Demander un paiement' : 'Noter une dépense'), dem && h('button', { type: 'button', class: 'lien', onclick: function () { aller('demandes'); } }, 'Mes demandes')), attente()]);
-    une('prep').then(function (P) {
+    var frais, enListe = function (P) { return P.commandes.map(function (c) { return { v: c.libelle, t: c.libelle }; }); };
+    une('prep', function (P) { if (frais) frais(P); }).then(function (P) {
       if (v !== VUE) return; z.lastChild.remove();
       var k = cle(), eq = doux(''), err = erreurZone(), docs = zoneDocs(P.maxDocuments || 10);
       var mt = montant('', maj), dev = choix([['USD', '$'], ['CDF', 'FC']], 'USD', maj, 'Devise');
@@ -349,7 +357,7 @@
       var cat = liste(P.sorties, '', 'Choisir…', function () { salaire.classList.toggle('hidden', (P.salaires || []).indexOf(cat.value) < 0); });
       var des = texte({ placeholder: 'Ce qui est payé' }), tiers = texte({ placeholder: 'Nom ou magasin' }), date = h('input', { type: 'date', value: auj(), max: plusJours(1) });
       var change = montant('', null, true), papier = texte({ placeholder: P.prochains.BS }), reg = choix([['Caisse', 'Caisse'], ['Banque', 'Banque']], 'Caisse', null, 'Payé avec');
-      var cmds = liste(P.commandes.map(function (c) { return { v: c.libelle, t: c.libelle }; }), '', 'Aucune en particulier');
+      var cmds = liste(enListe(P), '', 'Aucune en particulier'); frais = function (N) { remplir(cmds, enListe(N)); };
       var b = btn(dem ? 'Envoyer la demande' : 'Enregistrer', envoyer, 'haut');
       mettre(z, [
         h('div', { class: 'g-champ' }, h('label', { for: (mt.id = 'dMt') }, 'Montant'), h('div', { class: 'g-montant' }, mt, dev), eq),
@@ -487,10 +495,11 @@
 
   /* ================= encaisser un client ================= */
   ECRANS.encaisser = { menu: function () { return peut('dirCaisse') ? ongletArgent() : 'accueil'; }, droit: 'dirBonEnregistrer', f: function (z, numero) {
-    var v = VUE; mettre(z, [h('h1', {}, 'Encaisser un client'), attente()]);
-    une('prep').then(function (P) {
+    var v = VUE, frais; mettre(z, [h('h1', {}, 'Encaisser un client'), attente()]);
+    var enListe = function (P) { return P.commandes.map(function (c) { return { v: c.numero, t: c.libelle + (c.reste !== null ? ' · reste ' + usd(c.reste) : '') }; }); };
+    une('prep', function (P) { if (frais) frais(P); }).then(function (P) {
       if (v !== VUE) return; z.lastChild.remove();
-      var k = cle(), err = erreurZone(), eq = h('div'), sel = liste(P.commandes.map(function (c) { return { v: c.numero, t: c.libelle + (c.reste !== null ? ' · reste ' + usd(c.reste) : '') }; }), numero || '', 'Choisir la commande…', maj), mt = montant('', maj), papier = texte({ placeholder: P.prochains.BE }), date = h('input', { type: 'date', value: auj(), max: plusJours(1) });
+      var k = cle(), err = erreurZone(), eq = h('div'), sel = liste(enListe(P), numero || '', 'Choisir la commande…', maj), mt = montant('', maj), papier = texte({ placeholder: P.prochains.BE }), date = h('input', { type: 'date', value: auj(), max: plusJours(1) });
       function cmd() { return P.commandes.filter(function (c) { return c.numero === sel.value; })[0]; }
       function maj() { var c = cmd(), n = nb(mt.value); vider(eq); if (c && c.reste !== null) eq.appendChild(carte(rang('Reste à payer', num(usd(c.reste), 'petit')), n > 0 && rang(h('b', {}, 'Il restera'), num(usd(c.reste - n)), 'g-trait'), n > c.reste + 0.5 && h('div', { class: 'g-err' }, 'C’est plus que ce que le client doit.'))); }
       var b = btn('Encaisser', function () {
@@ -505,7 +514,7 @@
       }, 'vert haut', 'check');
       mettre(z, [champ('Commande', sel), champ('Montant reçu ($)', mt, P.tauxMoyen ? 'S’il paie en francs, convertis d’abord : 1 $ = ' + milliers(P.tauxMoyen) + ' FC à la caisse.' : ''), eq,
         h('details', { class: 'g-plus' }, h('summary', {}, 'Autres précisions'), champ('Date', date), champ('N° du bon papier', papier, 'Vide : l’app donne le numéro suivant.')), err, b]);
-      maj();
+      maj(); frais = function (N) { P = N; remplir(sel, enListe(N), sel.value || numero); maj(); };
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
   } };
 
@@ -562,14 +571,15 @@
 
   /* ================= 7. vendre une pièce et encaisser ================= */
   ECRANS.vendre = { menu: 'showroom', droit: 'dirVenteShowroom', f: function (z, ref) {
-    var v = VUE, id = String(ref || '').slice(0, 2), veutUnite = /U$/.test(ref || ''); mettre(z, [retour('Showroom', 'showroom'), attente('Préparation de la vente…')]);
-    Promise.all([une('catalogue'), une('chiffrage'), peut('dirRemises') ? charger('remises').catch(function () { return garde('remises') ? garde('remises').v : { remises: [] }; }) : { remises: [] }]).then(function (R) {
+    var v = VUE, frais, id = String(ref || '').slice(0, 2), veutUnite = /U$/.test(ref || ''); mettre(z, [retour('Showroom', 'showroom'), attente('Préparation de la vente…')]);
+    Promise.all([une('catalogue', 0), une('chiffrage', function (N) { if (frais) frais(N); }), peut('dirRemises') ? charger('remises').catch(function () { return garde('remises') ? garde('remises').v : { remises: [] }; }) : { remises: [] }]).then(function (R) {
       if (v !== VUE) return; z.lastChild.remove();
       var p = R[0].pieces.filter(function (x) { return x.id === id; })[0]; if (!p) return mettre(z, carte('Pièce introuvable.'));
       if (p.statut === 'Vendue') return mettre(z, carte(h('b', {}, p.nom), 'Cette pièce est déjà vendue.'));
       var k = cle(), err = erreurZone(), prixZ = h('div', { class: 'g-carte serre' }), tot = h('div'), mt = montant('', maj), encaisse = peut('dirBonEnregistrer');
       var unite = p.prixUnite > 0 ? choix([['', 'La paire'], ['U', 'Une seule']], veutUnite ? 'U' : '', function () { maj(); }, 'Quantité') : { v: '' };
       var cli = zoneClient(R[1], (R[1].sources.filter(function (s) { return /^Showroom/.test(s); })[0]));
+      frais = function (N) { R[1].clients = N.clients; };
       var dep = choix([['emporte', 'Il l’emporte'], ['livraison', 'On livre'], ['retrait', 'Il revient la chercher']], '', maj, 'Départ'), zd = h('div', { class: 'g-pile' });
       var jour = h('input', { type: 'date', min: auj(), value: plusJours(1) }), hr = texte({ placeholder: '10 h à 12 h' }), adr = texte({ placeholder: 'Quartier, avenue, numéro' }), rf = texte({ placeholder: 'Près de… (école, pharmacie, arrêt)' }), fr = montant('', maj, true);
       function remise() { return R[2].remises.filter(function (r) { return r.statut === 'Acceptée' && !r.numero && r.piece === 'SHW-' + id + unite.v && r.recu.slice(0, 10) >= plusJours(-29); })[0]; }
@@ -634,7 +644,7 @@
   /* ================= 8. demander une remise ================= */
   ECRANS['demander-remise'] = { menu: function () { return 'showroom'; }, droit: 'dirRemiseDemander', f: function (z, ref) {
     var v = VUE, piece = /^\d{2}U?$/.test(ref || ''); mettre(z, attente());
-    une(piece ? 'catalogue' : 'commandes').then(function (R) {
+    une(piece ? 'catalogue' : 'commandes', 0).then(function (R) {
       if (v !== VUE) return; vider(z);
       var o, retourVers = piece ? ['Showroom', 'showroom'] : ['Commande', 'commande/' + ref.replace(/-\d+$/, '')], unite = { v: '' };
       if (piece) { var p = R.pieces.filter(function (x) { return x.id === ref.slice(0, 2); })[0]; if (p) o = { nom: p.nom, prix: p.prix, unite: p.prixUnite, d: descr(p) }; }
@@ -728,10 +738,12 @@
 
   /* ================= nouveau chiffrage ================= */
   ECRANS.chiffrage = { menu: 'ventes', droit: 'dirChiffrageCreer', f: function (z, numero) {
-    var v = VUE; mettre(z, [h('h1', {}, 'Nouveau chiffrage'), attente()]);
-    une('chiffrage').then(function (P) {
+    var v = VUE, frais; mettre(z, [h('h1', {}, 'Nouveau chiffrage'), attente()]);
+    var enListe = function (P) { return P.commandes.filter(function (c) { return c.type !== 'Interne'; }).map(function (c) { return { v: c.numero, t: c.numero + ' · ' + c.client }; }); };
+    une('chiffrage', numero ? 0 : function (N) { if (frais) frais(N); }).then(function (P) {
       if (v !== VUE) return; z.lastChild.remove();
-      var k = cle(), err = erreurZone(), res = h('div', { class: 'g-pile' }), cli = zoneClient(P), zp = h('div', { class: 'g-pile' }), cmd = liste(P.commandes.filter(function (c) { return c.type !== 'Interne'; }).map(function (c) { return { v: c.numero, t: c.numero + ' · ' + c.client }; }), numero || '', 'Choisir…'), dq = texte({ placeholder: 'Nom du client' });
+      var k = cle(), err = erreurZone(), res = h('div', { class: 'g-pile' }), cli = zoneClient(P), zp = h('div', { class: 'g-pile' }), cmd = liste(enListe(P), numero || '', 'Choisir…'), dq = texte({ placeholder: 'Nom du client' });
+      frais = function (N) { P.clients = N.clients; P.commandes = N.commandes; remplir(cmd, enListe(N)); };
       var pour = choix([['nouvelle', 'Nouvelle commande'], ['ajout', 'Ajouter à une commande'], ['demande', 'Simple demande de prix']], numero ? 'ajout' : 'nouvelle', function (x) { vider(zp); mettre(zp, x === 'nouvelle' ? cli.zone : x === 'ajout' ? champ('Commande', cmd) : champ('Client', dq)); }, 'Pour');
       mettre(zp, numero ? champ('Commande', cmd) : cli.zone);
       var C = { description: texte({ placeholder: 'Table à manger 8 places' }), dimensions: texte({ placeholder: '200 × 90 × 75 cm' }), couleurs: texte({ placeholder: 'Bois naturel verni, pieds noirs' }), taille: liste(P.tailles.map(function (t) { return t.nom; }), '', 'Choisir…'), essence: liste(P.essences.map(function (t) { return t.nom; }), '', 'Choisir…'), notes: texte() };

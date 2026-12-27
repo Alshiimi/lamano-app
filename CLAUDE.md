@@ -53,6 +53,9 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
     qu'ils soient servis, puis la page. `version.json` ne bouge pas (il suit `app.js`).
   - Le service worker ne couvre que `gestion.html` (portée limitée) et passe toujours par le réseau d'abord. Ne jamais élargir sa
     portée aux autres pages : le bandeau de mise à jour ne marcherait plus.
+  - Formulaire : `une(k, maj)` affiche tout de suite les données gardées sur le téléphone puis appelle `maj` avec la réponse fraîche. Toujours
+    donner `maj` (listes de commandes, clients) ou `0` (attendre : prix et statut d'une pièce, remise). Sans ça, une vente faite sur un autre
+    téléphone n'apparaissait pas dans « Encaisser un client » (vu à l'essai en ligne le 27/12).
   - Une saisie d'argent passe par `saisir()` : gardée sur le téléphone (IndexedDB, photos comprises) avant l'envoi, même clé à chaque
     essai. La vente au showroom et le chiffrage demandent le réseau (N° de commande), mais se renvoient sans doublon.
   - Avant la bascule, la page refuse un autre site que TST (`gestionInit.test`) : GESTION_KIN vise encore la copie de test.
