@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<script>/* Android : pas de viewport-fit=cover (barre du bas, voir direction.html) */
+if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('meta[name="viewport"]'); mv.setAttribute('content', mv.getAttribute('content').replace(/,\s*viewport-fit=cover/, '')); }</script>
+<meta name="theme-color" content="#faf6ef">
+<title>LaMano · Gestion</title>
+<link rel="icon" href="assets/icone.png">
+<link rel="apple-touch-icon" href="assets/icone.png">
+<link rel="manifest" href="manifest-gestion.webmanifest">
+<meta name="apple-mobile-web-app-title" content="LaMano">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css?v=32">
+<link rel="stylesheet" href="assets/gestion.css?v=1">
+</head>
+<body class="ge">
+<div id="essai"></div>
+<header class="tete"><div class="dans"><img class="logo" src="assets/logo.png" alt="LaMano"><span class="qui" id="qui"></span></div></header>
+<div id="bande" role="status"></div>
+<main id="vue"><p class="g-attente">Chargement…</p></main>
+<nav class="espaces hidden" id="nav" aria-label="Espaces"></nav>
+<script src="assets/app.js?v=36"></script>
+<script src="assets/gestion.js?v=1"></script>
+</body>
+</html>
