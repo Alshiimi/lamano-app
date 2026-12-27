@@ -78,7 +78,10 @@
   function liste(options, v, vide, f) {
     var s = h('select', { onchange: f });
     if (vide !== undefined) s.appendChild(new Option(vide, ''));
-    options.forEach(function (o) { s.appendChild(typeof o === 'string' ? new Option(o, o) : new Option(o.t, o.v)); });
+    options.forEach(function (o) {
+      if (o.liste) { s.appendChild(h('optgroup', { label: o.nom }, o.liste.map(function (x) { return new Option(x, x); }))); return; } // rangées par groupe
+      s.appendChild(typeof o === 'string' ? new Option(o, o) : new Option(o.t, o.v));
+    });
     if (v !== undefined && v !== null) { s.value = v; if (s.selectedIndex < 0) s.selectedIndex = 0; }
     return s;
   }
@@ -106,26 +109,33 @@
   }
 
   /* ================= appels au script ================= */
-  function envoi(action, args, delai) {
+  var vols = []; // écritures parties, sans réponse pour l'instant
+  function envoi(action, args, delai, ecrit) {
     var ctrl = window.AbortController ? new AbortController() : null, m = setTimeout(function () { if (ctrl) ctrl.abort(); }, delai);
-    var perdu = function () { clearTimeout(m); var e = new Error('Pas de connexion internet. Réessaie dans un instant.'); e.reseau = true; throw e; };
+    if (ecrit && ctrl) vols.push(ctrl);
+    var finVol = function () { clearTimeout(m); vols = vols.filter(function (x) { return x !== ctrl; }); };
+    var perdu = function () { finVol(); var e = new Error('Pas de connexion internet. Réessaie dans un instant.'); e.reseau = true; throw e; };
     return fetch(API, { method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ a: action, essai: ESSAI || undefined, args: [LM.lire(CLE)].concat(args) }) })
-      .then(function (r) { if (!r.ok) return perdu(); return r.json().then(function (j) { clearTimeout(m); return j; }, perdu); }, perdu)
+      .then(function (r) { if (!r.ok) return perdu(); return r.json().then(function (j) { finVol(); return j; }, perdu); }, perdu)
       .then(function (j) { if (!j.ok) { var e = new Error(j.err || 'Erreur'); e.passager = !!j.passager; throw e; } return j.r; });
   }
   // Lecture : un appel perdu ne répond jamais. On en relance un 2e à 14 s, un 3e à 32 s ; la première réponse gagne.
-  function lecture(action, args) {
+  function lecture(action, args) { return doubler(action, args, 14000, 32000, 3, false); }
+  // Écriture avec une clé (bon, vente, chiffrage, demande) : même principe, sans risque de doublon, le script reconnaît la clé et
+  // rend la première réponse. Avant le 28/12, un envoi perdu bloquait 90 s, puis encore 90 s : 5 à 8 min au retour du réseau.
+  function ecritureSure(action, args) { return doubler(action, args, 12000, 28000, 5, true); }
+  function doubler(action, args, t2, t3, max, ecrit) {
     return new Promise(function (ok, ko) {
       var fini = false, lances = 0, echecs = 0;
       function lancer() {
-        if (fini || lances >= 3) return; lances++;
-        envoi(action, args, 45000).then(function (r) { if (!fini) { fini = true; ok(r); } }, function (e) {
+        if (fini || lances >= max) return; lances++;
+        envoi(action, args, 45000, ecrit).then(function (r) { if (!fini) { fini = true; ok(r); } }, function (e) {
           if (fini) return; if (!e.reseau && !e.passager) { fini = true; ko(e); return; }
-          echecs++; if (echecs >= 3 || (navigator.onLine === false && echecs >= lances)) { fini = true; ko(e); } else if (echecs >= lances) setTimeout(lancer, 1500);
+          echecs++; if (echecs >= max || (navigator.onLine === false && echecs >= lances)) { fini = true; ko(e); } else if (echecs >= lances) setTimeout(lancer, 1500);
         });
       }
-      lancer(); setTimeout(lancer, 14000); setTimeout(lancer, 32000);
+      lancer(); setTimeout(lancer, t2); setTimeout(lancer, t3);
     });
   }
   function ecriture(action, args) { return envoi(action, args, 90000); }
@@ -134,7 +144,8 @@
   function kc(k) { return 'lamano_g1_' + LM.lire(CLE).slice(-8) + '_' + SITE + '_' + ESSAI + '_' + k; }
   function garde(k) { try { return JSON.parse(localStorage.getItem(kc(k)) || 'null'); } catch (e) { return null; } }
   function garder(k, v) { try { localStorage.setItem(kc(k), JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
-  var SOURCES = { accueil: ['dirAccueilGestion'], prep: ['dirBonPrep'], approuver: ['dirApprobations'], remises: ['dirRemises'], commandes: ['dirCommandes'], catalogue: ['dirCatalogue'], chiffrage: ['dirChiffragePrep'] };
+  var SOURCES = { accueil: ['dirAccueilGestion'], prep: ['dirBonPrep'], approuver: ['dirApprobations'], remises: ['dirRemises'], commandes: ['dirCommandes'], catalogue: ['dirCatalogue'], chiffrage: ['dirChiffragePrep'], mesdem: ['dirMesDemandes'], acces: ['dirMatieresAcces'] };
+  function oublier() { [].forEach.call(arguments, function (k) { try { localStorage.removeItem(kc(k)); } catch (e) {} }); }
   function charger(k) { var s = SOURCES[k]; return lecture(s[0], [SITE]).then(function (r) { garder(k, r); return r; }); }
   function heure(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ').replace(/^0(\d)/, '$1'); }
   // suivre('commandes', f) : f(données, ancienne?) une ou deux fois, tant que l'écran n'a pas changé.
@@ -177,25 +188,30 @@
     var p = (x.docs || []).reduce(function (suite, d) {
       return suite.then(function () {
         if (d.id) return null;
-        return ecriture('dirJustificatifAjouter', [SITE, { nom: d.nom, type: d.type, data: d.data, cle: d.cle }]).then(function (r) { d.id = r.id; d.data = ''; return fileMettre(x); });
+        return ecritureSure('dirJustificatifAjouter', [SITE, { nom: d.nom, type: d.type, data: d.data, cle: d.cle }]).then(function (r) { d.id = r.id; d.data = ''; return fileMettre(x); });
       });
     }, Promise.resolve()).then(function () {
       if (x.docs && x.docs.length) x.args[1].justificatifs = x.docs.map(function (d) { return d.id; });
-      return ecriture(x.action, x.args);
+      return ecritureSure(x.action, x.args);
     }).then(function (r) { delete enCours[x.cle]; return fileOter(x.cle).then(function () { return r; }); }, function (e) { delete enCours[x.cle]; throw e; });
     return (enCours[x.cle] = p);
   }
-  // Saisie d'un formulaire. Réussie → la réponse ; pas de réseau → { gardee: true } et elle part seule plus tard ; refusée → erreur.
-  function saisir(action, args, docs, titre) {
+  // Saisie d'un formulaire. Réussie → la réponse ; pas de réseau → { gardee: true } et elle part seule plus tard ; refusée → erreur si
+  // la personne est encore là pour la corriger (ici()), sinon la saisie reste « À revoir » sur le téléphone. L'écran n'attend pas.
+  function saisir(action, args, docs, titre, ici) {
+    var vue0 = VUE; ici = ici || function () { return VUE === vue0; };
     var x = { cle: args[1].cle, quand: Date.now(), jeton: LM.lire(CLE).slice(-8), site: SITE, essai: ESSAI, action: action, args: args, docs: docs || [], titre: titre };
-    return fileMettre(x).then(function () { return partir(x); }).catch(function (e) {
-      if (e.reseau || e.passager) return { gardee: true };
-      return fileOter(x.cle).then(function () { throw e; });
+    return fileMettre(x).then(function () { return partir(x); }).then(function (r) { if (!ici()) { toast(titre + ' : ' + (r.enAttente ? 'envoyée' : 'enregistré' + (r.numero ? ', bon ' + r.numero : '')) + '.'); rafraichir(); } return r; }, function (e) {
+      if (e.reseau || e.passager) { bientot(); return { gardee: true }; }
+      if (ici()) return fileOter(x.cle).then(function () { throw e; });
+      x.erreur = e.message; return fileMettre(x).then(function () { toast('À revoir : ' + titre + '. ' + e.message); rafraichir(); return { refusee: true }; });
     });
   }
-  var vidage = false;
-  function viderFile() {
-    if (vidage || !U || navigator.onLine === false) return; vidage = true;
+  function rafraichir() { if (/^#?(accueil|caisse|demandes|approuver)?$/.test(location.hash.split('/')[0]) && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) afficher(); }
+  var vidage = false, tours = 0;
+  function viderFile(force) {
+    // Certains téléphones disent encore « hors ligne » alors que le réseau est revenu : on essaie quand même un tour sur quatre.
+    if (vidage || !U || (navigator.onLine === false && force !== true && ++tours % 4)) return; vidage = true;
     fileLire().then(function (l) {
       l = l.filter(function (x) { return !x.erreur && Date.now() - x.quand > 1000 && !enCours[x.cle]; });
       return l.reduce(function (s, x) {
@@ -206,17 +222,21 @@
             x.erreur = e.message; return fileMettre(x).then(function () { toast('À revoir : ' + x.titre + '. ' + e.message); return false; });
           });
         });
-      }, Promise.resolve(false)).then(function () { if (l.length && /^#?(accueil|caisse|demandes)?$/.test(location.hash.split('/')[0])) afficher(); });
+      }, Promise.resolve(false)).then(function () { if (l.length) rafraichir(); });
     }).then(function () { vidage = false; }, function () { vidage = false; });
   }
-  setInterval(viderFile, 45000);
-  window.addEventListener('online', function () { bande(); viderFile(); });
+  // Au retour du réseau (ou de la personne dans l'app) : les envois bloqués sont coupés et relancés tout de suite, puis toutes les 8 s.
+  function bientot() { setTimeout(viderFile, 4000); }
+  setInterval(viderFile, 8000);
+  window.addEventListener('online', function () { bande(); vols.slice().forEach(function (c) { c.abort(); }); setTimeout(function () { viderFile(true); }, 1200); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) viderFile(true); });
+  window.addEventListener('pageshow', function () { viderFile(true); });
   window.addEventListener('offline', function () { bande(); });
   function carteFile(z) {
     fileLire().then(function (l) {
       if (!l.length) return;
-      z.appendChild(h('div', { class: 'g-carte' }, h('b', {}, l.length + (l.length > 1 ? ' saisies gardées' : ' saisie gardée') + ' sur ce téléphone'), l.map(function (x, i) {
-        return h('div', { class: i ? 'g-trait' : '' }, x.titre, h('div', { class: x.erreur ? 'g-err' : 'g-doux' }, x.erreur ? 'Refusée : ' + x.erreur : heure(x.quand) + ' · partira toute seule'),
+      z.appendChild(h('div', { class: 'g-carte' }, h('b', {}, l.length + (l.length > 1 ? ' saisies' : ' saisie') + (l.every(function (x) { return enCours[x.cle]; }) ? ' en cours d’envoi' : l.length > 1 ? ' gardées sur ce téléphone' : ' gardée sur ce téléphone')), l.map(function (x, i) {
+        return h('div', { class: i ? 'g-trait' : '' }, x.titre, h('div', { class: x.erreur ? 'g-err' : 'g-doux' }, x.erreur ? 'Refusée : ' + x.erreur : enCours[x.cle] ? 'Envoi en cours…' : heure(x.quand) + ' · partira toute seule'),
           x.erreur && duo(btn('Réessayer', function () { delete x.erreur; fileMettre(x).then(viderFile); }, 'clair'), btn('Supprimer', function () { if (confirm('Supprimer cette saisie ? Elle n’est pas dans la caisse.')) fileOter(x.cle).then(afficher); }, 'rouge')));
       }), doux('Le numéro du bon arrive au retour du réseau. N’efface pas l’app avant.')));
     });
@@ -281,6 +301,7 @@
     if (peut('dirCommandes')) l.push(['ventes', 'Ventes', 'ventes']);
     if (peut('dirCatalogue')) l.push(['sofa', 'Showroom', 'showroom']);
     if (peut('dirCaisse')) l.push(['wallet', peut('dirApprobations') ? 'Argent' : 'Caisse', peut('dirApprobations') ? 'approuver' : 'caisse']);
+    if (!peut('dirApprobations') && peut('dirMesDemandes') && (peut('dirBonEnregistrer') || peut('dirMatieresDemander'))) l.push(['doc', 'Demandes', 'demandes']);
     var n = vider($('nav')); n.classList.remove('hidden');
     l.forEach(function (x) { n.appendChild(h('button', { type: 'button', class: x[2] === actif ? 'on' : '', 'aria-current': x[2] === actif ? 'page' : null, onclick: function () { if (/html/.test(x[2])) location.href = x[2]; else aller(x[2]); } }, ic(x[0], 24), x[1])); });
   }
@@ -303,30 +324,34 @@
     if (peut('dirBonEnregistrer')) t.push(['plus', 'Encaisser un client', 'encaisser']);
     if (peut('dirChiffrageCreer')) t.push(['calc', 'Nouveau chiffrage', 'chiffrage']);
     if (peut('dirVenteShowroom') && !U.encaisseSeulement) t.push(['sofa', 'Vendre une pièce', 'showroom']);
-    if (U.encaisseSeulement && peut('dirRemiseDemander')) t.push(['ventes', 'Demander une remise', 'remises']);
-    var tuiles = h('div', { class: 'g-tuiles' }, t.map(function (x) { return h('button', { type: 'button', class: 'g-tuile', onclick: function () { aller(x[2]); } }, ic(x[0], 28), x[1]); }));
+    if (peut('dirMatieresDemander')) t.push(['users', 'Commander au prix matières', 'commander']);
+    var compte = h('span', { class: 'g-doux' });
+    if (!U.associe && peut('dirMesDemandes') && (peut('dirBonEnregistrer') || peut('dirMatieresDemander'))) t.push(['doc', ['Mes demandes', h('br'), compte], 'demandes']);
+    var tuiles = h('div', { class: 'g-tuiles' }, t.map(function (x) { return h('button', { type: 'button', class: 'g-tuile', onclick: function () { aller(x[2]); } }, ic(x[0], 28), h('span', {}, x[1])); }));
     mettre(z, [h('h1', {}, 'Bonjour ' + U.nom), decide ? null : tuiles, file, zf, zc, decide ? [h('h2', {}, 'Nouvelle saisie'), tuiles] : null]);
-    if (!peut('dirAccueilGestion')) return mettre(zc, doux('Rien à faire ici pour ton rôle.'));
+    if (!t.length) return mettre(zc, doux('Rien à faire ici pour ton rôle.'));
     carteFile(file);
     var D = {};
     function ligne(t2, r) { return h('button', { type: 'button', class: 'g-lig', onclick: function () { aller(r); } }, h('span', {}, t2), ic('chev', 18)); }
     function dessiner() {
       if (v !== VUE) return;
-      var l = [], a = D.accueil;
+      var l = [], a = D.accueil, M = D.mesdem || {};
       if (decide && D.approuver) {
-        var bons = D.approuver.bons.filter(function (b) { return b.peutDecider && !b.vu; }), rem = D.approuver.remises.filter(function (r) { return r.peutDecider && !r.moi && !r.vu; }), att = D.approuver.bons.concat(D.approuver.remises).filter(function (x) { return x.vu && x.peutDecider; });
+        var libre = function (x) { return x.peutDecider && !x.vu && !DECISIONS[x.id]; }, mat = D.approuver.matieres || [];
+        var bons = D.approuver.bons.filter(libre), rem = D.approuver.remises.filter(function (r) { return libre(r) && !r.moi; }), pm = mat.filter(libre), att = D.approuver.bons.concat(D.approuver.remises, mat).filter(function (x) { return x.vu && x.peutDecider; });
         if (bons.length) l.push(ligne([h('b', {}, bons.length + (bons.length > 1 ? ' demandes' : ' demande')), ' de paiement, ' + usd(bons.reduce(function (s, b) { return s + b.equivalent; }, 0))], bons.length === 1 ? 'bon/' + bons[0].id : 'approuver'));
         if (rem.length) l.push(ligne([h('b', {}, rem.length + (rem.length > 1 ? ' remises' : ' remise')), rem.length > 1 ? ' demandées' : ' demandée par ' + rem[0].par.replace(' (essai)', '')], rem.length === 1 ? 'remise/' + rem[0].id : 'approuver'));
+        if (pm.length) l.push(ligne([h('b', {}, pm.length + (pm.length > 1 ? ' commandes' : ' commande')), ' au prix matières ' + (pm.length > 1 ? 'demandées' : 'demandée par ' + pm[0].par.replace(' (essai)', ''))], pm.length === 1 ? 'matiere/' + pm[0].id : 'approuver'));
         if (att.length) l.push(ligne(att.length + ' en attente de ta décision', 'approuver'));
       }
-      var dem = (D.prep && D.prep.mesDemandes) || [], recents = dem.filter(function (d) { return d.statut === 'Approuvé' && d.recu.slice(0, 10) >= plusJours(-3) && !vuNumero(d.numero); }), ouvertes = dem.filter(function (d) { return d.statut === 'En attente'; });
-      if (recents.length) l.push(ligne(recents.length > 1 ? recents.length + ' bons approuvés : écrire leur numéro' : 'Bon approuvé : écrire son numéro', 'demandes'));
-      if (ouvertes.length) l.push(ligne(ouvertes.length > 1 ? ouvertes.length + ' demandes envoyées' : '1 demande envoyée', 'demandes'));
-      ((D.remises && D.remises.remises) || []).filter(function (r) { return r.moi && r.statut === 'Acceptée' && r.piece && !r.numero && r.recu.slice(0, 10) >= plusJours(-30); }).forEach(function (r) { l.push(ligne('Remise acceptée : ' + usd(r.accepte) + ', ' + r.nom, 'vendre/' + r.piece.replace('SHW-', ''))); });
-      ((D.remises && D.remises.remises) || []).filter(function (r) { return r.moi && r.statut === 'En attente'; }).forEach(function (r) { l.push(ligne('Remise demandée : ' + r.nom, 'remises')); });
+      // Réponses pas encore vues (elles disparaissent d'ici quand la personne ouvre « Mes demandes »), puis ce qui attend encore.
+      var toutes = demandesDe(M), neuves = toutes.filter(function (d) { return d.repondue && !dejaVue(d) && d.recu.slice(0, 10) >= plusJours(-10); }), ouvertes = toutes.filter(function (d) { return d.statut === 'En attente'; });
+      if (neuves.length) l.push(ligne([h('b', {}, neuves.length > 1 ? neuves.length + ' réponses' : 'Une réponse'), ' à tes demandes : ' + neuves[0].titre + (neuves.length > 1 ? '…' : '')], 'demandes'));
+      compte.textContent = ouvertes.length ? ouvertes.length + ' sans réponse' : D.mesdem ? 'Aucune en attente' : '';
+      (M.remises || []).filter(function (r) { return r.statut === 'Acceptée' && r.piece && !r.numero && r.recu.slice(0, 10) >= plusJours(-30); }).forEach(function (r) { l.push(ligne('Remise acceptée : ' + usd(r.accepte) + ', ' + r.nom, 'vendre/' + r.piece.replace('SHW-', ''))); });
       if (a && a.pretes) l.push(ligne(a.pretes > 1 ? a.pretes + ' commandes prêtes à partir' : '1 commande prête à partir', 'ventes/pretes'));
       if (a && a.controles && a.controles.length) l.push(h('div', { class: 'g-lig' }, h('span', {}, a.controles.length + (a.controles.length > 1 ? ' contrôles' : ' contrôle') + ' à corriger dans le fichier', h('div', { class: 'g-doux' }, a.controles.map(function (c) { return c.controle; }).join(' · ')))));
-      vider(zf); mettre(zf, [h('h2', {}, decide ? 'À décider et à faire' : 'À faire'), l.length ? h('div', { class: 'g-liste' }, l) : doux(a ? 'Rien pour le moment.' : 'Chargement…')]);
+      vider(zf); mettre(zf, [h('h2', {}, decide ? 'À décider et à faire' : 'À faire'), l.length ? h('div', { class: 'g-liste' }, l) : doux(a || D.mesdem ? 'Rien pour le moment.' : 'Chargement…')]);
       vider(zc);
       if (a) {
         var c = [], chif = function (n, t2) { return h('div', { class: 'g-chif' }, num(n), h('span', { class: 'g-doux' }, t2)); };
@@ -338,14 +363,27 @@
       }
     }
     dessiner();
-    ['accueil', decide && 'approuver', peut('dirBonPrep') && 'prep', peut('dirRemises') && 'remises'].filter(Boolean).forEach(function (k) { suivre(k, function (r) { D[k] = r; dessiner(); }, function (e) { if (k === 'accueil') bande(e.message, e.reseau); }); });
+    [peut('dirAccueilGestion') && 'accueil', decide && 'approuver', !U.associe && peut('dirMesDemandes') && 'mesdem'].filter(Boolean).forEach(function (k) { suivre(k, function (r) { D[k] = r; dessiner(); }, function (e) { if (k === 'accueil') bande(e.message, e.reseau); }); });
+    prechauffer(v);
   } };
-  function vuNumero(n) { return (LM.lire('lamano_nums') + ' ').indexOf(n + ';') >= 0; }
+  // Les listes des autres écrans sont préparées en arrière-plan : ils s'ouvrent ensuite tout de suite.
+  function prechauffer(v) {
+    var l = [['prep', 'dirBonPrep'], ['commandes', 'dirCommandes'], ['catalogue', 'dirCatalogue'], ['chiffrage', 'dirChiffragePrep']].filter(function (x) { var c = garde(x[0]); return peut(x[1]) && (!c || Date.now() - c.t > 5 * 60000); });
+    setTimeout(function suite() { if (v !== VUE || !l.length || navigator.onLine === false) return; charger(l.shift()[0]).then(suite, function () {}); }, 2500);
+  }
+  // Paiements, remises et prix matières : une seule liste, la plus récente d'abord.
+  function demandesDe(M) {
+    return [].concat((M.paiements || []).map(function (x) { return { genre: 'paiement', x: x, id: x.id, recu: x.recu, statut: x.statut, titre: x.designation, repondue: x.statut !== 'En attente' }; }),
+      (M.remises || []).map(function (x) { return { genre: 'remise', x: x, id: x.id, recu: x.recu, statut: x.statut, titre: x.nom, repondue: x.statut !== 'En attente' }; }),
+      (M.matieres || []).map(function (x) { return { genre: 'matieres', x: x, id: x.id, recu: x.recu, statut: x.statut, titre: x.meuble, repondue: x.statut !== 'En attente' }; })).sort(function (a, b) { return a.recu < b.recu ? 1 : -1; });
+  }
+  function dejaVue(d) { return (LM.lire('lamano_vues') + ' ').indexOf(d.id + ';') >= 0; }
+  var DECISIONS = {}, REFUS = {}; // décisions en cours d'envoi, et celles que le script a refusées
 
   /* ================= 1. demander un paiement / noter une dépense ================= */
   ECRANS.demander = { menu: ongletArgent, droit: 'dirBonEnregistrer', f: function (z) {
     var v = VUE, dem = demandeToujours(); if (U.encaisseSeulement) return aller('accueil');
-    mettre(z, [rang(h('h1', {}, dem ? 'Demander un paiement' : 'Noter une dépense'), dem && h('button', { type: 'button', class: 'lien', onclick: function () { aller('demandes'); } }, 'Mes demandes')), attente()]);
+    mettre(z, [rang(h('h1', {}, dem ? 'Demander un paiement' : 'Noter une dépense'), !U.associe && h('button', { type: 'button', class: 'lien', onclick: function () { aller('demandes'); } }, 'Mes demandes')), attente()]);
     var frais, enListe = function (P) { return P.commandes.map(function (c) { return { v: c.libelle, t: c.libelle }; }); };
     une('prep', function (P) { if (frais) frais(P); }).then(function (P) {
       if (v !== VUE) return; z.lastChild.remove();
@@ -354,7 +392,7 @@
       function maj() { var n = nb(mt.value); vider(eq).textContent = dev.v === 'CDF' && P.tauxMoyen ? '≈ ' + usd(n / P.tauxMoyen) + ' au taux de la caisse (' + milliers(P.tauxMoyen) + ')' : ''; }
       var salaire = h('div', { class: 'hidden' }), mois = h('input', { type: 'month', value: plusJours(-new Date().getDate()).slice(0, 7) });
       mettre(salaire, champ('Mois travaillé', mois));
-      var cat = liste(P.sorties, '', 'Choisir…', function () { salaire.classList.toggle('hidden', (P.salaires || []).indexOf(cat.value) < 0); });
+      var cat = liste(P.groupesSorties || P.sorties, '', 'Choisir…', function () { salaire.classList.toggle('hidden', (P.salaires || []).indexOf(cat.value) < 0); });
       var des = texte({ placeholder: 'Ce qui est payé' }), tiers = texte({ placeholder: 'Nom ou magasin' }), date = h('input', { type: 'date', value: auj(), max: plusJours(1) });
       var change = montant('', null, true), papier = texte({ placeholder: P.prochains.BS }), reg = choix([['Caisse', 'Caisse'], ['Banque', 'Banque']], 'Caisse', null, 'Payé avec');
       var cmds = liste(enListe(P), '', 'Aucune en particulier'); frais = function (N) { remplir(cmds, enListe(N)); };
@@ -366,56 +404,67 @@
         err, b]);
       function envoyer() {
         err.textContent = '';
-        var n = nb(mt.value), bon = { cle: k, registre: dem ? 'Caisse' : reg.v, sens: 'Sortie', date: date.value || auj(), categorie: cat.value, montant: String(n), devise: dev.v, designation: des.value.trim(), tiers: tiers.value.trim(), commande: cmds.value, change: change.value ? String(nb(change.value)) : '', piece: dem ? '' : papier.value.trim(), moisConcerne: salaire.classList.contains('hidden') ? '' : mois.value };
+        var n = nb(mt.value), bon = { cle: k, registre: dem ? 'Caisse' : reg.v, sens: 'Sortie', date: date.value || auj(), categorie: cat.value, montant: String(n), devise: dev.v, designation: des.value.trim(), court: true, tiers: tiers.value.trim(), commande: cmds.value, change: change.value ? String(nb(change.value)) : '', piece: dem ? '' : papier.value.trim(), moisConcerne: salaire.classList.contains('hidden') ? '' : mois.value };
         var m = !(n >= 1) ? 'Écris le montant.' : !bon.categorie ? 'Choisis pour quoi.' : !bon.designation ? 'Écris ce qui est payé.' : '';
         if (m) { err.textContent = m; return; }
-        occupe(b, docs.docs.length ? 'Envoi des documents…' : 'Envoi…', saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation)).then(function (r) { charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); }, function (e) { err.textContent = e.message; });
+        // L'écran suivant s'affiche tout de suite, l'envoi continue derrière ; un refus ramène au formulaire, tel quel.
+        var formulaire = [].slice.call(z.childNodes);
+        fini({ encours: true }, dem, n, dev.v, bon.designation);
+        saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation).then(function (r) { oublier('mesdem', 'accueil'); charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); }, function (e) { if (v !== VUE) return; vider(z); formulaire.forEach(function (x) { z.appendChild(x); }); err.textContent = e.message; err.scrollIntoView({ block: 'center' }); });
       }
       function fini(r, dem2, n, d, t) {
-        if (v !== VUE) return; vider(z); window.scrollTo(0, 0);
-        mettre(z, [h('h1', {}, r.gardee ? 'Gardé sur ce téléphone' : (r.enAttente ? 'Demande envoyée' : 'Dépense enregistrée')),
-          carte(rang(num(argent(n, d), 'grand'), tag(r.gardee ? 'Partira toute seule' : (r.enAttente ? 'Envoyée' : 'Enregistrée'), r.gardee ? 'att' : (r.enAttente ? 'bleu' : 'ok'))), h('div', {}, t), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.note && r.numero && doux(r.note),
+        if (v !== VUE) return; vider(z); if (r.encours) window.scrollTo(0, 0);
+        mettre(z, [h('h1', {}, r.encours ? (dem2 ? 'Demande en route' : 'Dépense notée') : r.gardee ? 'Gardé sur ce téléphone' : (r.enAttente ? 'Demande envoyée' : 'Dépense enregistrée')),
+          carte(rang(num(argent(n, d), 'grand'), tag(r.encours ? 'Envoi en cours…' : r.gardee ? 'Partira toute seule' : (r.enAttente ? 'Envoyée' : 'Enregistrée'), r.encours ? 'neutre' : r.gardee ? 'att' : (r.enAttente ? 'bleu' : 'ok'))), h('div', {}, t), r.encours && doux('Tu peux continuer : l’envoi se termine tout seul.'), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.note && r.numero && doux(r.note),
             r.gardee ? doux('Pas de réseau : la saisie part dès qu’il revient. N’efface pas l’app avant.') : (r.enAttente ? doux('On te prévient dès qu’une décision est prise. Ne paie rien avant.') : null)),
           duo(btn('Nouvelle saisie', function () { afficher(); }, 'clair', 'plus'), btn(dem2 ? 'Mes demandes' : 'Voir la caisse', function () { aller(dem2 ? 'demandes' : 'caisse'); }))]);
       }
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(h('div', {}, e.message), btn('Réessayer', afficher, 'clair'))); } });
   } };
 
-  /* ================= 2. mes demandes ================= */
-  ECRANS.demandes = { menu: ongletArgent, droit: 'dirBonPrep', f: function (z) {
-    var file = h('div', { class: 'g-pile' }), l = h('div', { class: 'g-pile' }, attente());
-    mettre(z, [rang(h('h1', {}, 'Mes demandes'), btn('Nouvelle', function () { aller('demander'); }, 'court', 'plus')), file, l]); carteFile(file);
-    suivre('prep', function (P) {
-      vider(l); var d = P.mesDemandes || [];
+  /* ================= 2. mes demandes : paiements, remises, prix matières ================= */
+  ECRANS.demandes = { menu: function () { return peut('dirApprobations') ? 'accueil' : 'demandes'; }, droit: 'dirMesDemandes', f: function (z) {
+    var file = h('div', { class: 'g-pile' }), l = h('div', { class: 'g-pile' }, attente()), n = [];
+    if (peut('dirBonEnregistrer') && !U.encaisseSeulement) n.push(['Demander un paiement', 'demander']);
+    if (peut('dirRemiseDemander')) n.push(['Demander une remise (choisir la pièce)', 'showroom']);
+    if (peut('dirMatieresDemander')) n.push(['Commander au prix matières', 'commander']);
+    mettre(z, [h('h1', {}, 'Mes demandes'), file, l, n.length && h('h2', {}, 'Nouvelle demande'), n.length && h('div', { class: 'g-liste' }, n.map(function (x) { return h('button', { type: 'button', class: 'g-lig', onclick: function () { aller(x[1]); } }, x[0], ic('chev', 18)); }))]); carteFile(file);
+    function etat(x, ok, non) { return tag(ok ? (x.statut === 'Approuvé' ? 'Approuvé' : 'Acceptée') : non ? x.statut : x.vu ? 'En attente' : 'Envoyée', ok ? 'ok' : non ? 'non' : x.vu ? 'att' : 'bleu'); }
+    suivre('mesdem', function (M, vieux) {
+      vider(l); var d = demandesDe(M);
       if (!d.length) mettre(l, doux('Aucune demande pour le moment.'));
-      d.forEach(function (x) {
-        var ok = x.statut === 'Approuvé', non = x.statut === 'Refusé', change = ok && x.montantApprouve && Math.abs(x.montantApprouve - x.montant) > 0.5;
-        l.appendChild(carte(rang(num(argent(ok ? x.montantApprouve || x.montant : x.montant, x.devise)), tag(ok ? 'Approuvé' : non ? 'Refusé' : x.vu ? 'En attente' : 'Envoyée', ok ? 'ok' : non ? 'non' : x.vu ? 'att' : 'bleu')),
-          h('div', {}, x.designation, h('div', { class: 'g-doux' }, quand(x.recu) + (ok ? ' · approuvé par ' + x.par : '') + (change ? ' · tu avais demandé ' + argent(x.montant, x.devise) : ''))),
-          non && doux((x.motif ? '« ' + x.motif + ' » ' : '') + '(' + x.par + ')'),
-          !ok && !non && x.vu && doux('Vue par ' + x.vu.par + ', ' + quand(x.vu.le).toLowerCase() + (x.vu.note ? ' : « ' + x.vu.note + ' »' : '')),
-          ok && x.numero && h('div', { class: 'g-bon' }, vuNumero(x.numero) ? 'Bon' : 'N° à écrire sur le bon papier', num(x.numero, 'petit')),
-          ok && x.numero && !vuNumero(x.numero) && btn('C’est écrit', function () { LM.garder('lamano_nums', (LM.lire('lamano_nums') + x.numero + ';').slice(-1500)); afficher(); }, 'clair court', 'check')));
+      d.slice(0, 40).forEach(function (o) {
+        var x = o.x, ok = /^(Approuvé|Acceptée)$/.test(x.statut), non = /^Refus/.test(x.statut), par = x.par && o.genre === 'paiement' ? x.par : x.decidePar, corps;
+        if (o.genre === 'paiement') { var change = ok && x.montantApprouve && Math.abs(x.montantApprouve - x.montant) > 0.5; corps = [rang(num(argent(ok ? x.montantApprouve || x.montant : x.montant, x.devise)), etat(x, ok, non)), h('div', {}, x.designation), change && doux('Tu avais demandé ' + argent(x.montant, x.devise) + '.'), ok && x.numero && h('div', { class: 'g-bon' }, 'N° du bon', num(x.numero, 'petit'))]; }
+        else if (o.genre === 'remise') corps = [rang(h('b', {}, 'Remise : ' + x.nom), etat(x, ok, non)), h('div', {}, usd(x.prix) + ' → ' + usd(ok ? x.accepte : x.demande) + (x.client ? ' · ' + x.client : '')), ok && x.piece && !x.numero && btn('Vendre à ' + usd(x.accepte), function () { aller('vendre/' + x.piece.replace('SHW-', '')); }), ok && x.numero && peut('dirFicheOdoo') && btn('Fiche Odoo ' + x.numero, function () { aller('odoo/' + x.numero); }, 'clair')];
+        else corps = [rang(h('b', {}, x.meuble), etat(x, ok, non)), h('div', { class: 'g-doux' }, descr(x)), ok && x.numero && h('div', { class: 'g-bon' }, 'Commande ' + x.numero, h('b', {}, x.statutCommande || '')), ok && x.numero && (x.aPayer > 0 ? rang('À payer (matières)', h('b', {}, usd(x.aPayer) + (x.paye > 0 ? ' · payé ' + usd(x.paye) : ''))) : doux('Le montant arrive quand les matières sont comptées.'))];
+        l.appendChild(carte(corps, doux([{ paiement: 'Paiement', remise: 'Remise', matieres: 'Prix matières' }[o.genre], quand(x.recu), ok && par && (o.genre === 'paiement' ? 'approuvé par ' : 'acceptée par ') + par].filter(Boolean).join(' · ')),
+          non && doux((x.motif ? '« ' + x.motif + ' » ' : '') + '(' + par + ')'), !ok && !non && x.vu && doux('Vue par ' + x.vu.par + ', ' + quand(x.vu.le).toLowerCase() + (x.vu.note ? ' : « ' + x.vu.note + ' »' : ''))));
       });
+      if (!vieux) LM.garder('lamano_vues', d.filter(function (o) { return o.repondue; }).slice(0, 80).map(function (o) { return o.id + ';'; }).join('')); // vues : plus de rappel à l'accueil
     });
   } };
+  ECRANS.remises = ECRANS.demandes; // ancien lien
 
   /* ================= 3. à approuver ================= */
   ECRANS.approuver = { menu: 'approuver', droit: 'dirApprobations', f: function (z) {
     var file = h('div', { class: 'g-pile' }), l = h('div', { class: 'g-pile' }, attente());
-    mettre(z, [h('h1', {}, 'À approuver'), l, file, h('h2', {}, 'Caisse'), duo(btn('Voir la caisse', function () { aller('caisse'); }, 'clair', 'wallet'), btn('Noter une dépense', function () { aller('demander'); }, 'clair', 'cash')), U.associe && btn('Limites d’approbation', function () { aller('limites'); }, 'clair', 'lock')]); carteFile(file);
+    mettre(z, [rang(h('h1', {}, 'À approuver'), !U.associe && h('button', { type: 'button', class: 'lien', onclick: function () { aller('demandes'); } }, 'Mes demandes')), l, file, h('h2', {}, 'Caisse'), duo(btn('Voir la caisse', function () { aller('caisse'); }, 'clair', 'wallet'), btn('Noter une dépense', function () { aller('demander'); }, 'clair', 'cash')), U.associe && h('h2', {}, 'Réglages'), U.associe && btn('Limites d’approbation', function () { aller('limites'); }, 'clair', 'lock'), peut('dirMatieresAcces') && btn('Qui peut commander au prix matières', function () { aller('acces'); }, 'clair', 'users')]); carteFile(file);
     suivre('approuver', function (A) {
       vider(l);
-      var tout = A.bons.map(function (b) { return { b: b }; }).concat(A.remises.map(function (r) { return { r: r }; }));
-      var fait = function (x) { var o = x.b || x.r; return !o.peutDecider || (x.r && o.moi && !U.associe); };
-      var aDecider = tout.filter(function (x) { return !fait(x) && !(x.b || x.r).vu; }), att = tout.filter(function (x) { return !fait(x) && (x.b || x.r).vu; }), infos = tout.filter(fait);
+      var tout = A.bons.map(function (b) { return { b: b }; }).concat(A.remises.map(function (r) { return { r: r }; }), (A.matieres || []).map(function (m) { return { m: m }; }));
+      var fait = function (x) { var o = x.b || x.r || x.m; return !o.peutDecider || (x.r && o.moi && !U.associe); };
+      var aDecider = tout.filter(function (x) { return !fait(x) && !(x.b || x.r || x.m).vu; }), att = tout.filter(function (x) { return !fait(x) && (x.b || x.r || x.m).vu; }), infos = tout.filter(fait);
       function c(x, i) {
-        var o = x.b || x.r, qui = String(o.par).replace(' (essai)', '');
+        var o = x.b || x.r || x.m, qui = String(o.par).replace(' (essai)', '');
+        if (DECISIONS[o.id]) return carte(rang(h('b', {}, o.designation || o.nom || o.meuble), tag('Envoi…', 'neutre')), doux(DECISIONS[o.id]));
+        var refus = REFUS[o.id] && h('div', { class: 'g-err' }, REFUS[o.id]);
+        if (x.m) return carte(rang(h('b', {}, o.meuble), tag(i === 2 ? 'Ta demande' : i ? 'Vue' : 'Prix matières', i === 2 ? 'bleu' : i ? 'att' : 'vio')), h('div', { class: 'g-doux' }, qui + ' · ' + quand(o.recu) + (o.vu && o.vu.note ? ' · note : « ' + o.vu.note + ' »' : '')), refus, i < 2 && btn(i ? 'Reprendre' : 'Voir et décider', function () { aller('matiere/' + o.id); }, i ? 'clair' : ''));
         if (x.b) return carte(rang(num(argent(o.montant, o.devise)), i === 2 ? tag(o.moi ? 'Ta demande' : 'Transmise', 'bleu') : i === 1 ? tag('Vue ' + quand(o.vu.le).split(',')[0].toLowerCase(), 'att') : tag(o.documents.length ? o.documents.length + (o.documents.length > 1 ? ' documents' : ' document') : 'Sans document', o.documents.length ? 'bleu' : 'neutre')),
-          h('div', {}, o.designation, h('div', { class: 'g-doux' }, qui + ' · ' + quand(o.recu) + (o.vu && o.vu.note ? ' · note : « ' + o.vu.note + ' »' : '') + (i === 2 ? ' · rien à faire' : ''))),
+          h('div', {}, o.designation, h('div', { class: 'g-doux' }, qui + ' · ' + quand(o.recu) + (o.vu && o.vu.note ? ' · note : « ' + o.vu.note + ' »' : '') + (i === 2 ? ' · rien à faire' : ''))), refus,
           i < 2 && btn(i ? 'Reprendre' : 'Voir et décider', function () { aller('bon/' + o.id); }, i ? 'clair' : ''));
         return carte(rang(h('b', {}, 'Remise : ' + o.nom), tag(i === 2 ? (o.moi ? 'Ta demande' : 'Transmise') : i ? 'Vue' : 'Remise', i === 2 ? 'bleu' : i ? 'att' : 'rose')),
-          h('div', {}, usd(o.prix) + ' → ' + usd(o.demande), h('div', { class: 'g-doux' }, qui + ' · ' + quand(o.recu) + (o.vu && o.vu.note ? ' · note : « ' + o.vu.note + ' »' : ''))),
+          h('div', {}, usd(o.prix) + ' → ' + usd(o.demande), h('div', { class: 'g-doux' }, qui + ' · ' + quand(o.recu) + (o.vu && o.vu.note ? ' · note : « ' + o.vu.note + ' »' : ''))), refus,
           i < 2 && btn(i ? 'Reprendre' : 'Voir et répondre', function () { aller('remise/' + o.id); }, i ? 'clair' : ''));
       }
       if (A.solde) mettre(l, h('div', { class: 'g-carte serre' }, rang('En caisse maintenant', num(usd(A.solde.usd), 'grand')), doux('et ' + fc(A.solde.cdf))));
@@ -430,9 +479,12 @@
     if (x) dessiner(x, c.v);
     if (!x) charger(k).then(function (r) { if (v !== VUE) return; z.lastChild.remove(); var y = f(r).filter(function (o) { return o.id === id; })[0]; if (y) dessiner(y, r); else mettre(z, carte(h('b', {}, titre), h('div', {}, 'Cette demande a déjà une réponse.'))); }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
   }
-  function decider(b, err, action, args, texteFait) {
-    err.textContent = '';
-    occupe(b, 'Envoi…', ecriture(action, args)).then(function (r) { ['approuver', 'accueil', 'prep', 'remises'].forEach(function (k) { try { localStorage.removeItem(kc(k)); } catch (e) {} }); toast(typeof texteFait === 'function' ? texteFait(r) : texteFait); aller('approuver'); }, function (e) { err.textContent = e.reseau ? 'Pas de réponse : vérifie dans « À approuver » avant de recommencer.' : e.message; });
+  // La liste revient tout de suite ; la décision part derrière. Un refus du script (argent manquant…) s'affiche sur la demande.
+  function decider(id, action, args, texteFait, texteAttente) {
+    delete REFUS[id]; DECISIONS[id] = texteAttente || 'Ta réponse part.'; aller('approuver');
+    var fin = function () { delete DECISIONS[id]; if (/^#(approuver|accueil)?$/.test(location.hash) || !location.hash) afficher(); };
+    ecriture(action, args).then(function (r) { oublier('accueil', 'prep', 'mesdem', 'remises', 'commandes'); var c = garde('approuver'); if (c && !/attente/i.test(action + JSON.stringify(args))) { ['bons', 'remises', 'matieres'].forEach(function (k) { c.v[k] = (c.v[k] || []).filter(function (x) { return x.id !== id; }); }); garder('approuver', c.v); } toast(typeof texteFait === 'function' ? texteFait(r) : texteFait); fin(); },
+      function (e) { REFUS[id] = e.reseau ? 'Pas de réponse du réseau. Si la demande est encore ici dans une minute, recommence.' : e.message; toast(REFUS[id]); fin(); });
   }
 
   /* ================= 4. décider un paiement ================= */
@@ -445,9 +497,9 @@
         if (solde === null) return; moins.textContent = argent(-n, b.devise); reste.textContent = argent(solde - n, b.devise);
         alerte.textContent = b.registre === 'Caisse' && solde - n < 0 ? 'Pas assez d’argent en caisse.' : '';
       }
-      var ok = btn('Approuver', function () { if (!(nb(mt.value) >= 1)) { err.textContent = 'Écris le montant approuvé.'; return; } decider(ok, err, 'dirApprouver', [SITE, id, String(nb(mt.value))], function (r) { return 'Approuvé. Bon ' + r.numero + ' créé, ' + qui + ' reçoit la réponse.'; }); }, 'vert haut', 'check');
-      var att = btn('En attente', function () { decider(att, err, 'dirAttente', [SITE, id, mo.value.trim()], qui + ' sait que tu as vu la demande.'); }, 'clair', 'eye');
-      var non = btn('Refuser', function () { if (mo.value.trim().length < 3) { err.textContent = 'Écris pourquoi, dans la note.'; mo.focus(); return; } decider(non, err, 'dirRefuser', [SITE, id, mo.value.trim()], 'Refusé. ' + qui + ' reçoit la réponse.'); }, 'rouge', 'x');
+      var ok = btn('Approuver', function () { if (!(nb(mt.value) >= 1)) { err.textContent = 'Écris le montant approuvé.'; return; } decider(id, 'dirApprouver', [SITE, id, String(nb(mt.value)), true], function (r) { return 'Approuvé. Bon ' + r.numero + ' créé, ' + qui + ' reçoit la réponse.'; }, 'Approuvé : ' + argent(nb(mt.value), b.devise) + '. Le bon se crée.'); }, 'vert haut', 'check');
+      var att = btn('En attente', function () { decider(id, 'dirAttente', [SITE, id, mo.value.trim()], qui + ' sait que tu as vu la demande.'); }, 'clair', 'eye');
+      var non = btn('Refuser', function () { if (mo.value.trim().length < 3) { err.textContent = 'Écris pourquoi, dans la note.'; mo.focus(); return; } decider(id, 'dirRefuser', [SITE, id, mo.value.trim()], 'Refusé. ' + qui + ' reçoit la réponse.'); }, 'rouge', 'x');
       mettre(z, [h('h1', {}, b.designation), doux('Demandé par ' + qui + ', ' + quand(b.recu).toLowerCase() + ' · ' + b.categorie + (b.projet ? ' · ' + b.projet : '') + (b.registre === 'Banque' ? ' · Banque' : '')),
         b.documents.length ? h('div', { class: 'g-champ' }, b.documents.map(function (d, i) { var x = h('button', { type: 'button', class: 'g-doc' }, ic('doc', 24), h('span', {}, d, h('br'), h('span', { class: 'g-doux' }, 'Touche pour ouvrir'))); x.addEventListener('click', function () { ouvrirDoc(id, i, d, x); }); return x; })) : info('Aucun document joint', 'Tu peux demander une facture ou une proforma avec « En attente » et une note.', 'neutre'),
         b.vu && info('Déjà vue par ' + b.vu.par + ', ' + quand(b.vu.le).toLowerCase(), b.vu.note, 'att'),
@@ -505,7 +557,8 @@
       var b = btn('Encaisser', function () {
         var c = cmd(), n = nb(mt.value); err.textContent = '';
         if (!c) { err.textContent = 'Choisis la commande.'; return; } if (!(n >= 1)) { err.textContent = 'Écris le montant reçu.'; return; }
-        var solde = c.reste !== null && n >= c.reste - 0.5, bon = { cle: k, registre: 'Caisse', sens: 'Entrée', date: date.value || auj(), categorie: 'Paiement client', montant: String(n), devise: 'USD', commande: c.numero, tiers: c.client, designation: (solde ? 'Solde ' : 'Acompte ') + c.numero, piece: papier.value.trim() };
+        var solde = c.reste !== null && n >= c.reste - 0.5, bon = { cle: k, registre: 'Caisse', sens: 'Entrée', date: date.value || auj(), categorie: 'Paiement client', montant: String(n), devise: 'USD', commande: c.numero, tiers: c.client, designation: (solde ? 'Solde ' : 'Acompte ') + c.numero, court: true, piece: papier.value.trim() };
+        if (peut('dirCommandes')) return payer(bon, n, c);
         occupe(b, 'Envoi…', saisir('dirBonEnregistrer', [SITE, bon], [], 'Encaissement de ' + usd(n) + ', ' + c.libelle)).then(function (r) {
           charger('prep').catch(function () {}); if (v !== VUE) return; vider(z); window.scrollTo(0, 0);
           mettre(z, [h('h1', {}, r.gardee ? 'Gardé sur ce téléphone' : 'Paiement encaissé'), carte(rang(num(usd(n), 'grand'), tag(r.gardee ? 'Partira tout seul' : 'Encaissé', r.gardee ? 'att' : 'ok')), h('div', {}, c.libelle), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.reste !== null && r.reste !== undefined && rang('Reste à payer', num(usd(r.reste), 'petit')), r.gardee && doux('Le numéro du bon arrive au retour du réseau.')),
@@ -517,6 +570,24 @@
       maj(); frais = function (N) { P = N; remplir(sel, enListe(N), sel.value || numero); maj(); };
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
   } };
+
+  // Encaissé → la commande du client, tout de suite, avec le paiement en haut (Alan, 28/12) ; l'envoi continue derrière.
+  var PAYES = {}; // N° de commande → { montant, etat, bon, reste, err }
+  function payer(bon, n, c) {
+    var p = PAYES[c.numero] = { montant: n, etat: 'encours' }, montre = function () { return location.hash === '#commande/' + c.numero; };
+    aller('commande/' + c.numero);
+    saisir('dirBonEnregistrer', [SITE, bon], [], 'Encaissement de ' + usd(n) + ', ' + c.libelle, function () { return true; }).then(function (r) {
+      p.etat = r.gardee ? 'gardee' : 'ok'; p.bon = r.numero; p.reste = r.reste; oublier('prep', 'accueil');
+      var g = garde('commandes'), x = g && g.v.liste.filter(function (y) { return y.numero === c.numero; })[0];
+      if (x && !r.gardee && r.totalPaye !== null && r.totalPaye !== undefined) { x.paye = r.totalPaye; x.reste = r.reste; x.vendue = true; x.avantDepart = Math.min(x.avantDepart === undefined ? r.reste : x.avantDepart, r.reste); garder('commandes', g.v); }
+      if (montre()) afficher(); else toast('Encaissé : ' + usd(n) + (r.numero ? ', bon ' + r.numero : '') + '.');
+    }, function (e) { p.etat = 'non'; p.err = e.message; if (montre()) afficher(); else toast('Paiement non enregistré (' + c.numero + ') : ' + e.message); });
+  }
+  function cartePaye(numero) {
+    var p = PAYES[numero]; if (!p) return null;
+    return carte(rang(h('span', {}, 'Paiement de ', h('b', {}, usd(p.montant))), tag({ encours: 'Envoi en cours…', ok: 'Encaissé', gardee: 'Partira tout seul', non: 'Pas enregistré' }[p.etat], { encours: 'neutre', ok: 'ok', gardee: 'att', non: 'non' }[p.etat])),
+      p.bon && h('div', { class: 'g-bon' }, 'N° du bon', num(p.bon, 'petit')), p.err && h('div', { class: 'g-err' }, p.err), p.etat === 'non' && btn('Recommencer', function () { delete PAYES[numero]; aller('encaisser/' + numero); }, 'clair'));
+  }
 
   /* ================= 6. showroom ================= */
   function photo(p) { var d = h('div', { class: 'g-photo' }); if (/^\d{2}$/.test(p.id)) { var i = h('img', { alt: p.nom, loading: 'lazy', src: PHOTOS + p.id + '.jpg' }); i.onerror = function () { vider(d).textContent = 'Pas de photo'; }; d.appendChild(i); } else d.textContent = 'Pas de photo'; return d; }
@@ -542,9 +613,41 @@
     suivre('catalogue', function (r) { pieces = r.pieces; dessiner(); });
   } };
 
+  /* Téléphone : le pays (indicatif) puis le numéro. Le nombre de chiffres et le début dépendent du pays (liste donnée par le script, qui
+     contrôle aussi). lire() rend « +243812345678 » ou lève une erreur claire. Un numéro collé avec son indicatif choisit le pays. */
+  function zoneTel(pays) {
+    pays = pays || [{ code: '243', nom: 'RD Congo', chiffres: [9], debut: '[89]', exemple: '812 345 678' }];
+    var ind = liste(pays.map(function (p) { return { v: p.code, t: '+' + p.code + ' ' + p.nom }; }).concat([{ v: '', t: 'Autre pays' }]), '243', undefined, function () { montrer(false); }), n = texte({ type: 'tel', inputmode: 'tel' }), aide = doux('');
+    ind.setAttribute('aria-label', 'Pays'); n.id = 'g' + (++noChamp);
+    function p() { return pays.filter(function (x) { return x.code === ind.value; })[0]; }
+    function nettoyer() {
+      var s = n.value.replace(/[^\d+]/g, ''), plus = /^(\+|00)/.test(s), c = s.replace(/^00/, '').replace(/\D/g, ''), q = p();
+      if (plus) { var t = pays.filter(function (x) { return c.indexOf(x.code) === 0; }).sort(function (a, b) { return b.code.length - a.code.length; })[0]; if (t) { ind.value = t.code; c = c.slice(t.code.length); } else ind.value = ''; }
+      else if (q && c.indexOf(q.code) === 0 && q.chiffres.indexOf(c.length - q.code.length) >= 0 && q.chiffres.indexOf(c.length) < 0) c = c.slice(q.code.length);
+      q = p(); if (q && c.charAt(0) === '0' && q.chiffres.indexOf(c.length) < 0 && q.chiffres.indexOf(c.length - 1) >= 0) c = c.slice(1);
+      return c;
+    }
+    function faute(c) {
+      var q = p(); if (!c) return 'Écris le téléphone du client.';
+      if (!q) return c.length < 9 || c.length > 15 ? 'Numéro complet avec l’indicatif du pays (9 à 15 chiffres).' : '';
+      if (q.chiffres.indexOf(c.length) < 0) return q.nom + ' : ' + q.chiffres.join(' ou ') + ' chiffres, tu en as mis ' + c.length + '.';
+      return q.debut && !new RegExp('^' + q.debut).test(c) ? 'Ce numéro n’existe pas en ' + q.nom + '. Exemple : ' + q.exemple + '.' : '';
+    }
+    function groupes(c) { return c.length > 9 ? c.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1 $2 $3') : c.replace(/(\d{3})(?=\d)/g, '$1 '); }
+    function montrer(fin) {
+      var c = nettoyer(), q = p(), f = faute(c); n.placeholder = q ? q.exemple : 'Indicatif + numéro';
+      if (fin && c) n.value = groupes(c);
+      aide.className = c && f && fin ? 'g-err' : 'g-doux'; aide.textContent = !c ? (q ? q.chiffres.join(' ou ') + ' chiffres' + (q.code === '243' ? ', sans le premier 0.' : '.') : 'Le numéro complet, avec l’indicatif.') : f ? (fin ? f : c.length + ' chiffres') : 'Numéro complet : +' + (q ? q.code + ' ' : '') + groupes(c);
+    }
+    n.addEventListener('input', function () { montrer(false); }); n.addEventListener('blur', function () { montrer(true); });
+    var z = h('div', { class: 'g-champ' }, h('label', { for: n.id }, 'Téléphone'), h('div', { class: 'g-tel' }, ind, n), aide);
+    z.lire = function () { var c = nettoyer(), f = faute(c); montrer(true); if (f) { n.focus(); throw new Error('Téléphone : ' + f); } return '+' + (p() ? p().code : '') + c; };
+    montrer(false); return z;
+  }
+
   /* Choix du client, commun à la vente et au chiffrage : nouveau (nom, téléphone, source) ou déjà client. */
   function zoneClient(C, source) {
-    var z = h('div', { class: 'g-pile' }), corps = h('div', { class: 'g-pile' }), choisi = null, nom = texte({ placeholder: 'Nom et prénom' }), soc = texte({ placeholder: 'Facultatif' }), tel = texte({ placeholder: '+243', type: 'tel' }), src = liste(C.sources, source || '', 'Choisir…');
+    var z = h('div', { class: 'g-pile' }), corps = h('div', { class: 'g-pile' }), choisi = null, nom = texte({ placeholder: 'Nom et prénom' }), soc = texte({ placeholder: 'Facultatif' }), tel = zoneTel(C.pays), src = liste(C.sources, source || '', 'Choisir…');
     var q = texte({ placeholder: 'Nom ou téléphone' }), res = h('div', { class: 'g-liste g-suggest' });
     function chercherC() {
       vider(res); var t = simple(q.value), ch = q.value.replace(/\D/g, '');
@@ -555,7 +658,7 @@
     q.addEventListener('input', chercherC);
     function montrer(m) {
       vider(corps);
-      if (m === 'nouveau') mettre(corps, [champ('Nom', nom), champ('Société', soc), champ('Téléphone', tel), champ('Comment nous a-t-il connus ?', src)]);
+      if (m === 'nouveau') mettre(corps, [champ('Nom', nom), champ('Société', soc), tel, champ('Comment nous a-t-il connus ?', src)]);
       else if (choisi) mettre(corps, carte(rang(h('b', {}, choisi.nom), tag(choisi.numero, 'bleu')), choisi.telephone && doux(choisi.telephone), btn('Changer', function () { choisi = null; montrer('ancien'); }, 'clair court')));
       else { mettre(corps, [champ('Chercher', q), res]); chercherC(); }
     }
@@ -563,16 +666,16 @@
     return { zone: z, lire: function () {
       if (ch2.v === 'ancien') { if (!choisi) throw new Error('Choisis le client.'); return { client: choisi.numero, nom: choisi.nom }; }
       if (nom.value.trim().length < 2) throw new Error('Écris le nom du client.');
-      if (tel.value.replace(/\D/g, '').length < 9) throw new Error('Écris le téléphone du client.');
+      var numeroTel = tel.lire();
       if (!src.value) throw new Error('Indique comment le client nous a connus.');
-      return { nouveauClient: { nom: nom.value.trim(), societe: soc.value.trim(), telephone: tel.value.trim(), source: src.value }, nom: nom.value.trim() };
+      return { nouveauClient: { nom: nom.value.trim(), societe: soc.value.trim(), telephone: numeroTel, source: src.value }, nom: nom.value.trim() };
     } };
   }
 
   /* ================= 7. vendre une pièce et encaisser ================= */
   ECRANS.vendre = { menu: 'showroom', droit: 'dirVenteShowroom', f: function (z, ref) {
-    var v = VUE, frais, id = String(ref || '').slice(0, 2), veutUnite = /U$/.test(ref || ''); mettre(z, [retour('Showroom', 'showroom'), attente('Préparation de la vente…')]);
-    Promise.all([une('catalogue', 0), une('chiffrage', function (N) { if (frais) frais(N); }), peut('dirRemises') ? charger('remises').catch(function () { return garde('remises') ? garde('remises').v : { remises: [] }; }) : { remises: [] }]).then(function (R) {
+    var v = VUE, frais, neuf, id = String(ref || '').slice(0, 2), veutUnite = /U$/.test(ref || ''); mettre(z, [retour('Showroom', 'showroom'), attente('Préparation de la vente…')]);
+    Promise.all([une('catalogue', function (N) { if (neuf) neuf(N, null); }), une('chiffrage', function (N) { if (frais) frais(N); }), peut('dirRemises') ? une('remises', function (N) { if (neuf) neuf(null, N); }).catch(function () { return { remises: [] }; }) : { remises: [] }]).then(function (R) {
       if (v !== VUE) return; z.lastChild.remove();
       var p = R[0].pieces.filter(function (x) { return x.id === id; })[0]; if (!p) return mettre(z, carte('Pièce introuvable.'));
       if (p.statut === 'Vendue') return mettre(z, carte(h('b', {}, p.nom), 'Cette pièce est déjà vendue.'));
@@ -580,6 +683,12 @@
       var unite = p.prixUnite > 0 ? choix([['', 'La paire'], ['U', 'Une seule']], veutUnite ? 'U' : '', function () { maj(); }, 'Quantité') : { v: '' };
       var cli = zoneClient(R[1], (R[1].sources.filter(function (s) { return /^Showroom/.test(s); })[0]));
       frais = function (N) { R[1].clients = N.clients; };
+      // Prix, statut et remises : affichés tout de suite avec ce que le téléphone connaît, corrigés quand la réponse fraîche arrive.
+      neuf = function (cat, rem) {
+        if (rem) R[2] = rem;
+        if (cat) { var q = cat.pieces.filter(function (x) { return x.id === id; })[0]; if (!q || q.statut === 'Vendue') { vider(z); mettre(z, [retour('Showroom', 'showroom'), carte(h('b', {}, p.nom), 'Cette pièce vient d’être vendue.')]); return; } if (q.prix !== p.prix || q.prixUnite !== p.prixUnite) toast('Le prix de cette pièce a changé.'); p = q; }
+        maj();
+      };
       var dep = choix([['emporte', 'Il l’emporte'], ['livraison', 'On livre'], ['retrait', 'Il revient la chercher']], '', maj, 'Départ'), zd = h('div', { class: 'g-pile' });
       var jour = h('input', { type: 'date', min: auj(), value: plusJours(1) }), hr = texte({ placeholder: '10 h à 12 h' }), adr = texte({ placeholder: 'Quartier, avenue, numéro' }), rf = texte({ placeholder: 'Près de… (école, pharmacie, arrêt)' }), fr = montant('', maj, true);
       function remise() { return R[2].remises.filter(function (r) { return r.statut === 'Acceptée' && !r.numero && r.piece === 'SHW-' + id + unite.v && r.recu.slice(0, 10) >= plusJours(-29); })[0]; }
@@ -606,7 +715,7 @@
           if (c.recu > c.total + 0.5) throw new Error('C’est plus que le total.');
         } catch (e) { err.textContent = e.message; return; }
         var x = { cle: k, piece: id, unite: !!unite.v, client: d.client, nouveauClient: d.nouveauClient, date: auj(), remise: c.r ? c.r.id : undefined, depart: { mode: dep.v, jour: jour.value, heure: hr.value.trim(), adresse: adr.value.trim(), reference: rf.value.trim(), frais: String(c.frais) }, paiement: c.recu > 0 ? { montant: String(c.recu) } : undefined };
-        occupe(b, 'Enregistrement… (jusqu’à 30 s)', ecriture('dirVenteShowroom', [SITE, x])).then(function (r) {
+        occupe(b, 'Enregistrement…', ecritureSure('dirVenteShowroom', [SITE, x])).then(function (r) {
           ['catalogue', 'prep', 'remises', 'commandes', 'chiffrage'].forEach(function (q) { try { localStorage.removeItem(kc(q)); } catch (e) {} });
           DERNIERE = { r: r, titre: 'Vente enregistrée', cle: k, client: d.nom }; aller('odoo/' + r.numero);
         }, function (e) { err.textContent = e.reseau ? 'Pas de réponse. Appuie encore une fois sur le bouton : la vente ne sera pas enregistrée deux fois.' : e.message; });
@@ -632,7 +741,7 @@
       var rattrape = r && r.paiementErreur && r.paye === 0 ? carte(h('b', {}, 'Le paiement n’est pas noté'), h('div', {}, r.paiementErreur), btn('Encaisser maintenant', function () { aller('encaisser/' + r.numero); }, 'vert')) : null;
       mettre(z, [r ? h('h1', {}, DERNIERE.titre) : [retour('Commande ' + f.origine, 'commande/' + f.origine), h('h1', {}, 'Proforma ' + f.origine)], rattrape,
         r && carte(rang('Commande', num(r.numero)), r.bon && rang('Bon d’entrée', num(r.bon)), r.reste !== undefined && rang('Reste à payer', num(usd(r.reste))), r.depart && rang('Départ', h('b', {}, r.depart))),
-        rang(h('h2', {}, 'À copier dans Odoo'), compte), l, lien('Ouvrir une proforma Odoo', ODOO, ''), doux('Les cases copiées changent de couleur : rien n’est oublié. La fiche reste dans la commande.'), r && btn('Terminé', function () { aller('accueil'); }, 'clair')]);
+        rang(h('h2', {}, 'À copier dans Odoo'), compte), l, lien('Ouvrir une proforma Odoo', ODOO, ''), doux('Les cases copiées changent de couleur : rien n’est oublié. La fiche reste dans la commande.'), r && btn('Voir la commande du client', function () { aller('commande/' + f.origine); }, 'clair')]);
       maj();
     }
   } };
@@ -656,33 +765,19 @@
       function maj() { var n = nb(px.value), P = prix(); vider(pr); mettre(pr, carte(rang('Prix annoncé', num(usd(P))), h('div', { class: 'g-doux' }, o.d))); vider(res); if (n > 0) mettre(res, n >= P ? info('Pas de remise à demander', 'C’est le prix annoncé ou plus.', 'neutre') : info('Remise de ' + pct(1 - n / P), 'La réponse arrive ici et sur Telegram.', 'att')); }
       var b = btn('Envoyer la demande', function () {
         var n = nb(px.value); err.textContent = !(n > 0) ? 'Écris le prix que le client propose.' : n >= prix() ? 'Le prix proposé doit être plus bas que le prix annoncé.' : pq.value.trim().length < 3 ? 'Écris pourquoi.' : ''; if (err.textContent) return;
-        occupe(b, 'Envoi…', saisir('dirRemiseDemander', [SITE, { cle: k, piece: piece ? ref.slice(0, 2) : undefined, unite: !!unite.v, article: piece ? undefined : ref, client: cl.value.trim(), prix: String(n), raison: pq.value.trim() }], [], 'Remise demandée, ' + o.nom + ' à ' + usd(n))).then(function (r) { try { localStorage.removeItem(kc('remises')); } catch (e) {} toast(r.gardee ? 'Pas de réseau : la demande partira toute seule.' : r.enAttente ? 'Demande envoyée.' : 'Remise acceptée.'); aller('remises'); }, function (e) { err.textContent = e.message; });
+        occupe(b, 'Envoi…', saisir('dirRemiseDemander', [SITE, { cle: k, piece: piece ? ref.slice(0, 2) : undefined, unite: !!unite.v, article: piece ? undefined : ref, client: cl.value.trim(), prix: String(n), raison: pq.value.trim() }], [], 'Remise demandée, ' + o.nom + ' à ' + usd(n))).then(function (r) { oublier('remises', 'mesdem'); toast(r.gardee ? 'Pas de réseau : la demande partira toute seule.' : r.enAttente ? 'Demande envoyée.' : 'Remise acceptée.'); aller(U.associe ? retourVers[1] : 'demandes'); }, function (e) { err.textContent = e.message; });
       }, 'haut');
       mettre(z, [h('h1', {}, 'Demander une remise'), h('div', {}, h('b', {}, o.nom), o.client && ' · ' + o.client), unite.nodeType && unite, pr, champ('Prix que le client propose ($)', px), res, piece && champ('Client', cl), champ('Pourquoi ?', pq), err, b, doux('Ne promets rien au client avant la réponse.')]); maj();
     }, function (e) { if (v === VUE) { vider(z); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
   } };
-  ECRANS.remises = { menu: 'accueil', droit: 'dirRemises', f: function (z) {
-    var l = h('div', { class: 'g-pile' }, attente());
-    mettre(z, [h('h1', {}, 'Mes remises'), btn('Demander une remise', function () { aller('showroom'); }, 'clair', 'plus'), doux('Choisis la pièce au showroom, ou l’article dans la commande.'), l]);
-    suivre('remises', function (R) {
-      vider(l); var x = R.remises.filter(function (r) { return r.moi; }); if (!x.length) mettre(l, doux('Aucune demande de remise.'));
-      x.forEach(function (r) {
-        var ok = r.statut === 'Acceptée', non = r.statut === 'Refusée';
-        l.appendChild(carte(rang(h('b', {}, r.nom), tag(ok ? 'Acceptée' : non ? 'Refusée' : r.vu ? 'En attente' : 'Envoyée', ok ? 'ok' : non ? 'non' : r.vu ? 'att' : 'bleu')), rang(usd(r.prix) + ' → ' + usd(ok ? r.accepte : r.demande), h('span', { class: 'g-doux' }, quand(r.recu))), r.client && doux(r.client),
-          non && doux('« ' + r.motif + ' » (' + r.decidePar + ')'), !ok && !non && r.vu && doux('Vue par ' + r.vu.par + (r.vu.note ? ' : « ' + r.vu.note + ' »' : '')),
-          ok && r.piece && !r.numero && btn('Vendre à ' + usd(r.accepte), function () { aller('vendre/' + r.piece.replace('SHW-', '')); }), ok && r.numero && btn('Fiche Odoo ' + r.numero, function () { aller('odoo/' + r.numero); }, 'clair')));
-      });
-    });
-  } };
-
   /* ================= 8 bis. répondre à une remise ================= */
   ECRANS.remise = { menu: 'approuver', droit: 'dirRemiseDecider', f: function (z, id) {
     chercher('approuver', function (r) { return r.remises; }, id, z, 'Demande de remise', function (r) {
       var qui = r.par.replace(' (essai)', ''), err = erreurZone(), px = montant(r.demande, maj), n = texte(), res = h('div'), cout = r.margePct !== undefined ? r.demande * (1 - r.margePct) : 0;
       function maj() { var x = nb(px.value), bas = r.prixMinimum && x < r.prixMinimum - 0.5; vider(res); if (x > 0) mettre(res, info(x >= r.prix ? 'Pas de remise' : 'Remise de ' + pct(1 - x / r.prix) + (cout > 0 ? ', marge ' + Math.round((1 - cout / x) * 100) + ' %' : ''), bas ? 'Sous le prix minimum : possible, et noté.' : '', bas ? 'att' : 'ok')); vider(ok); mettre(ok, [ic('check', 20), 'Accepter ' + usd(x)]); }
-      var ok = btn('', function () { var x = nb(px.value); if (!(x > 0) || x > r.prix) { err.textContent = 'Le prix accordé doit être plus bas que le prix annoncé.'; return; } decider(ok, err, 'dirRemiseDecider', [SITE, id, { decision: 'accepter', prix: String(x) }], 'Remise acceptée à ' + usd(x) + '. ' + qui + ' reçoit la réponse.'); }, 'vert haut');
-      var att = btn('En attente', function () { decider(att, err, 'dirRemiseDecider', [SITE, id, { decision: 'attente', note: n.value.trim() }], qui + ' sait que tu as vu la demande.'); }, 'clair', 'eye');
-      var non = btn('Refuser', function () { if (n.value.trim().length < 3) { err.textContent = 'Écris pourquoi, dans la note.'; n.focus(); return; } decider(non, err, 'dirRemiseDecider', [SITE, id, { decision: 'refuser', motif: n.value.trim() }], 'Remise refusée. ' + qui + ' reçoit la réponse.'); }, 'rouge', 'x');
+      var ok = btn('', function () { var x = nb(px.value); if (!(x > 0) || x > r.prix) { err.textContent = 'Le prix accordé doit être plus bas que le prix annoncé.'; return; } decider(id, 'dirRemiseDecider', [SITE, id, { decision: 'accepter', prix: String(x) }], 'Remise acceptée à ' + usd(x) + '. ' + qui + ' reçoit la réponse.'); }, 'vert haut');
+      var att = btn('En attente', function () { decider(id, 'dirRemiseDecider', [SITE, id, { decision: 'attente', note: n.value.trim() }], qui + ' sait que tu as vu la demande.'); }, 'clair', 'eye');
+      var non = btn('Refuser', function () { if (n.value.trim().length < 3) { err.textContent = 'Écris pourquoi, dans la note.'; n.focus(); return; } decider(id, 'dirRemiseDecider', [SITE, id, { decision: 'refuser', motif: n.value.trim() }], 'Remise refusée. ' + qui + ' reçoit la réponse.'); }, 'rouge', 'x');
       mettre(z, [h('h1', {}, 'Remise : ' + r.nom), doux('Demandée par ' + qui + ', ' + quand(r.recu).toLowerCase() + (r.client ? ' · client : ' + r.client : '') + (r.numArt ? ' · ' + r.numArt : '')),
         carte(rang('Prix annoncé', num(usd(r.prix))), r.prixMinimum && rang('Prix minimum (repère)', num(usd(r.prixMinimum))), rang('Le client propose', num(usd(r.demande))), h('div', { class: 'g-trait' }, '« ' + r.raison + ' »')),
         r.vu && info('Déjà vue par ' + r.vu.par, r.vu.note, 'att'), champ('Prix accordé ($)', px), res, champ('Note pour ' + qui, n, 'Obligatoire pour refuser.'), err, ok, duo(att, non)]); maj();
@@ -695,6 +790,7 @@
   // Le script calcule « avantDepart » (sans les travaux sur place, qui n'ont rien à livrer).
   function aPayer(c) { return c.avantDepart !== undefined ? c.avantDepart : c.type === 'Interne' ? 0 : c.vendue ? c.reste || 0 : Math.max(0, c.total - c.paye); }
   function auPrixMatieres(c) { return c.articles.some(function (a) { return a.type === 'Prix matières'; }); }
+  function cachee(c) { return !!c.privee && c.total === undefined; } // montants gardés par le script : seul le statut est vu
   function prete(c) { return /^Pr[eê]t/.test(c.statut); }
   function finie(c) { return /^(Livrée|Refusée\/Perdue|Au showroom|En stock)$/.test(c.statut); }
   ECRANS.ventes = { menu: 'ventes', droit: 'dirCommandes', f: function (z, quoi) {
@@ -707,39 +803,91 @@
       var x = D.liste.filter(function (c) {
         if (c.type === 'Interne') return false;
         if (t) return simple([c.numero, c.client, c.proforma].concat(c.articles.map(function (a) { return a.nom; })).join(' ')).indexOf(t) >= 0;
-        return f === 'tout' || (f === 'pretes' ? prete(c) : f === 'pipeline' ? !c.vendue && !finie(c) : c.vendue && (!finie(c) || c.reste > 0.5));
+        return f === 'tout' || (f === 'pretes' ? prete(c) : f === 'pipeline' ? !c.vendue && !c.privee && !finie(c) : (c.vendue || c.privee) && (!finie(c) || c.reste > 0.5));
       });
       if (!x.length) mettre(l, doux(t ? 'Rien trouvé.' : 'Aucune commande ici.'));
       x.forEach(function (c) {
         l.appendChild(h('button', { type: 'button', class: 'g-carte', style: 'text-align:left;font:inherit;cursor:pointer;color:inherit', onclick: function () { aller('commande/' + c.numero); } }, rang(h('b', {}, c.numero + ' · ' + c.client), tagStatut(c)), doux(c.articles.map(function (a) { return a.nom; }).join(' · ')),
-          c.total > 0 && rang(c.vendue ? (prete(c) && aPayer(c) > 0.5 ? 'À payer avant le départ' : 'Reste à payer') : 'Montant', num(usd(c.vendue ? c.reste : c.total), 'petit')), c.departJour && doux((c.depart === 'Livraison' ? 'Livraison ' : 'Retrait ') + jourLong(c.departJour) + (c.departHeure ? ', ' + c.departHeure : ''))));
+          c.privee && doux(cachee(c) ? 'Commande de l’équipe' : 'Commande de l’équipe, au prix matières'), c.total > 0 && rang(c.vendue ? (prete(c) && aPayer(c) > 0.5 ? 'À payer avant le départ' : 'Reste à payer') : 'Montant', num(usd(c.vendue ? c.reste || 0 : c.total), 'petit')), c.departJour && doux((c.depart === 'Livraison' ? 'Livraison ' : 'Retrait ') + jourLong(c.departJour) + (c.departHeure ? ', ' + c.departHeure : ''))));
       });
     }
     suivre('commandes', function (r) { D = r; dessiner(); });
   } };
   ECRANS.commande = { menu: 'ventes', droit: 'dirCommandes', f: function (z, numero) {
-    mettre(z, [retour('Ventes', 'ventes'), attente()]); var touche = false;
+    mettre(z, [retour('Ventes', 'ventes'), cartePaye(numero), attente()]); var touche = false;
     suivre('commandes', function (R, vieux) {
       if (touche) return; var c = R.liste.filter(function (x) { return x.numero === numero; })[0]; vider(z); mettre(z, retour('Ventes', 'ventes'));
       if (!c) return mettre(z, vieux ? attente() : carte('Commande introuvable.'));
       var err = erreurZone(), st = liste(R.statuts.map(function (s) { return s.nom; }), c.statut, c.statut ? undefined : 'Choisir…', function () { touche = true; }), no = h('textarea', { value: c.notes, oninput: function () { touche = true; } });
-      var b = btn('Enregistrer', function () { err.textContent = ''; if (/^Livrée/.test(st.value) && st.value !== c.statut && aPayer(c) > 0.5) { err.textContent = 'Rien ne part avant le paiement complet : il reste ' + usd(aPayer(c)) + ' à encaisser.'; return; }
+      var b = btn('Enregistrer', function () { err.textContent = ''; if (/^Livrée/.test(st.value) && st.value !== c.statut && c.bloquee) { err.textContent = 'Il reste un montant à régler : demande à la Direction avant de la laisser partir.'; return; } if (/^Livrée/.test(st.value) && st.value !== c.statut && aPayer(c) > 0.5) { err.textContent = 'Rien ne part avant le paiement complet : il reste ' + usd(aPayer(c)) + ' à encaisser.'; return; }
         occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { numero: c.numero, statut: st.value === c.statut ? undefined : st.value, notes: no.value.trim() === c.notes ? undefined : no.value.trim() }])).then(function (r) { try { localStorage.removeItem(kc('commandes')); } catch (e) {} toast(r.modifie ? 'Enregistré.' : 'Rien à changer.'); touche = false; afficher(); }, function (e) { err.textContent = e.message; }); });
-      mettre(z, [rang(h('h1', {}, c.numero), tagStatut(c)), h('div', {}, h('b', {}, c.client), c.telephone && doux(c.telephone)), auPrixMatieres(c) && doux('Commande au prix matières'),
-        c.total > 0 ? carte(rang('Total' + (c.frais ? ' (livraison ' + usd(c.frais) + ' comprise)' : ''), num(usd(c.total), 'petit')), rang('Payé', num(usd(c.paye), 'petit')), c.vendue && rang(h('b', {}, 'Reste à payer'), num(usd(c.reste)), 'g-trait'), prete(c) && aPayer(c) > 0.5 && h('div', { class: 'g-err' }, 'À encaisser avant le départ : rien ne sort avant.'), U.voitCouts && c.marge !== null && c.marge !== undefined && rang('Marge', h('span', {}, usd(c.marge) + (c.margePct !== null && c.margePct !== undefined ? ' · ' + pct(c.margePct) : '')))) : info('Pas encore de prix', 'Le prix arrive avec la proforma Odoo.', 'neutre'),
+      mettre(z, [rang(h('h1', {}, c.numero), tagStatut(c)), h('div', {}, h('b', {}, c.client), c.telephone && doux(c.telephone)), cartePaye(c.numero), auPrixMatieres(c) && !cachee(c) && doux('Commande de l’équipe, au prix matières : aucune main-d’œuvre, aucun bénéfice.'),
+        cachee(c) ? info('Commande de l’équipe', 'Suis seulement son statut. Les montants sont vus par la Direction.', 'neutre') : c.total > 0 ? carte(rang('Total' + (c.frais ? ' (livraison ' + usd(c.frais) + ' comprise)' : ''), num(usd(c.total), 'petit')), rang('Payé', num(usd(c.paye), 'petit')), c.vendue && rang(h('b', {}, 'Reste à payer'), num(usd(c.reste)), 'g-trait'), prete(c) && aPayer(c) > 0.5 && h('div', { class: 'g-err' }, 'À encaisser avant le départ : rien ne sort avant.'), U.voitCouts && !auPrixMatieres(c) && c.marge !== null && c.marge !== undefined && rang('Marge', h('span', {}, usd(c.marge) + (c.margePct !== null && c.margePct !== undefined ? ' · ' + pct(c.margePct) : '')))) : info('Pas encore de prix', auPrixMatieres(c) ? 'Note les matières ci-dessous : le montant à payer se calcule.' : 'Le prix arrive avec la proforma Odoo.', 'neutre'),
         c.depart && carte(rang(h('b', {}, c.depart), c.departJour && h('span', {}, jourLong(c.departJour))), c.departHeure && doux(c.departHeure), c.departAdresse && h('div', {}, c.departAdresse)),
-        c.type !== 'Interne' && duo(peut('dirBonEnregistrer') && c.statut !== 'Refusée/Perdue' && !(c.vendue && c.reste <= 0) ? btn('Encaisser', function () { aller('encaisser/' + c.numero); }, 'vert', 'plus') : null, btn('Fiche Odoo', function () { aller('odoo/' + c.numero); }, 'clair', 'doc')),
+        c.type !== 'Interne' && !cachee(c) && duo(peut('dirBonEnregistrer') && c.statut !== 'Refusée/Perdue' && !(c.vendue && c.reste <= 0) && c.total > 0 ? btn('Encaisser', function () { aller('encaisser/' + c.numero); }, 'vert', 'plus') : null, !auPrixMatieres(c) && btn('Fiche Odoo', function () { aller('odoo/' + c.numero); }, 'clair', 'doc')),
         h('h2', {}, c.articles.length > 1 ? c.articles.length + ' articles' : 'Article'), c.articles.map(function (a) { return article(c, a); }),
-        !finie(c) && c.type !== 'Interne' && peut('dirChiffrageCreer') && btn('Ajouter un article', function () { aller('chiffrage/' + c.numero); }, 'clair', 'plus'), champ('Statut', st, c.articles.length > 1 ? 'Ses articles suivent.' : ''), champ('Notes', no), err, b]);
+        !finie(c) && c.type !== 'Interne' && !c.privee && peut('dirChiffrageCreer') && btn('Ajouter un article', function () { aller('chiffrage/' + c.numero); }, 'clair', 'plus'), champ('Statut', st, c.articles.length > 1 ? 'Ses articles suivent.' : ''), champ('Notes', no), err, b]);
     });
     function article(c, a) {
       var dim = texte({ value: a.dimensions, placeholder: '120 × 80 × 45 cm' }), cou = texte({ value: a.couleurs, placeholder: 'Bois naturel, tissu vert olive' }), e = erreurZone(), prix = a.prixVendu || a.prixAnnonce || a.prixCalcule;
       var b = btn('Enregistrer la description', function () { e.textContent = ''; occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { article: a.numArt, dimensions: dim.value.trim(), couleurs: cou.value.trim() }])).then(function () { try { localStorage.removeItem(kc('commandes')); } catch (x) {} toast('Description enregistrée.'); afficher(); }, function (x) { e.textContent = x.message; }); }, 'clair');
-      return carte(rang(h('b', {}, a.nom), num(usd(prix), 'petit')), doux([a.numArt, a.type === 'Travail sur place' && 'travail sur place', a.essence, a.statut !== c.statut && a.statut].filter(Boolean).join(' · ')), a.prixVendu && a.prixAnnonce && a.prixVendu < a.prixAnnonce && doux('Remise de ' + pct(1 - a.prixVendu / a.prixAnnonce) + ' (prix annoncé ' + usd(a.prixAnnonce) + ')'),
+      return carte(rang(h('b', {}, a.nom), cachee(c) ? null : num(usd(prix), 'petit')), doux([a.numArt, a.type === 'Travail sur place' && 'travail sur place', a.essence, a.statut !== c.statut && a.statut].filter(Boolean).join(' · ')), a.prixVendu && a.prixAnnonce && a.prixVendu < a.prixAnnonce && doux('Remise de ' + pct(1 - a.prixVendu / a.prixAnnonce) + ' (prix annoncé ' + usd(a.prixAnnonce) + ')'),
         a.dimensions && a.couleurs ? h('div', { class: 'g-doux' }, descr(a)) : null,
         h('details', { class: 'g-plus', open: !(a.dimensions && a.couleurs) && !finie(c) }, h('summary', {}, a.dimensions && a.couleurs ? 'Changer la description' : 'Compléter la description'), champ('Dimensions (L × P × H)', dim), champ('Couleur(s) et finition', cou), e, b),
+        a.type === 'Prix matières' && U.voitCouts && !finie(c) && zoneMatieres(c, a),
         peut('dirRemiseDemander') && a.type !== 'Prix matières' && !finie(c) && !c.soldee && prix > 0 && c.type !== 'Interne' && btn('Demander une remise', function () { aller('demander-remise/' + a.numArt); }, 'clair'));
     }
+  } };
+
+  /* ================= commandes au prix matières ================= */
+  function champsMatieres(essences, x) { // bois, essence, autres : montant recalculé pendant la frappe
+    var bo = montant(x.bois || '', maj, true), es = liste(essences.map(function (e) { return e.nom; }), x.essence || '', 'Choisir…', maj), au = montant(x.autres || '', maj, true), tot = h('div');
+    function maj() { var p = (essences.filter(function (e) { return e.nom === es.value; })[0] || {}).prix || 0, t = nb(bo.value) * p + nb(au.value); vider(tot); if (t > 0) mettre(tot, rang('À payer (matières seulement)', num(usd(t)))); }
+    maj(); return { zone: [duo(champ('Essence', es), champ('Bois acheté (m³)', bo)), champ('Autres matières ($)', au, 'Quincaillerie, tissu, mousse, vernis…'), tot], lire: function () { return { bois: bo.value.trim() ? String(nb(bo.value)) : '', essence: es.value, autres: au.value.trim() ? String(nb(au.value)) : '' }; } };
+  }
+  function zoneMatieres(c, a) {
+    var z = h('details', { class: 'g-plus', open: !(c.total > 0) }, h('summary', {}, 'Matières à payer')), e = erreurZone();
+    une('chiffrage', function () {}).then(function (P) {
+      var m = champsMatieres(P.essences, a), b = btn('Enregistrer les matières', function () {
+        e.textContent = ''; occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { numero: c.numero, matieres: m.lire() }])).then(function () { oublier('commandes', 'prep'); toast('Matières notées, le montant suit.'); afficher(); }, function (x) { e.textContent = x.message; });
+      }, 'clair'); mettre(z, [m.zone, e, b]);
+    }, function (x) { mettre(z, doux(x.message)); });
+    return z;
+  }
+  ECRANS.commander = { menu: 'accueil', droit: 'dirMatieresDemander', f: function (z) {
+    var v = VUE; mettre(z, [h('h1', {}, 'Commander au prix matières'), attente()]);
+    une('mesdem', function () {}).then(function (M) {
+      if (v !== VUE) return; z.lastChild.remove();
+      var k = cle(), err = erreurZone(), C = { meuble: texte({ placeholder: 'Commode 4 tiroirs' }), dimensions: texte({ placeholder: '120 × 50 × 80 cm' }), couleurs: texte({ placeholder: 'Bois naturel verni' }), notes: h('textarea', { placeholder: 'Ce qu’il faut savoir (facultatif)' }) }, es = M.essences || [];
+      var m = U.voitCouts ? champsMatieres(es, {}) : null, bois = m ? null : liste(es.map(function (e) { return e.nom; }), '', 'Pas de préférence');
+      var b = btn(U.associe ? 'Créer la commande' : 'Envoyer la demande', function () {
+        var d = m ? m.lire() : { essence: bois.value }; Object.keys(C).forEach(function (x) { d[x] = C[x].value.trim(); }); d.cle = k;
+        err.textContent = d.meuble.length < 3 ? 'Écris le nom du meuble.' : d.dimensions.length < 3 ? 'Écris les dimensions.' : d.couleurs.length < 3 ? 'Écris la ou les couleurs.' : nb(d.bois) > 0 && !d.essence ? 'Choisis l’essence du bois.' : ''; if (err.textContent) return;
+        occupe(b, 'Envoi…', saisir('dirMatieresDemander', [SITE, d], [], 'Commande au prix matières, ' + d.meuble)).then(function (r) { if (v !== VUE) return; oublier('mesdem', 'commandes', 'chiffrage'); toast(r.gardee ? 'Pas de réseau : elle partira toute seule.' : r.enAttente ? 'Demande envoyée.' : 'Commande ' + r.numero + ' créée.'); aller(r.numero && U.associe ? 'commande/' + r.numero : 'demandes'); }, function (e) { err.textContent = e.message; });
+      }, 'haut');
+      mettre(z, [doux('Pour toi : tu paies seulement la matière première, ni main-d’œuvre ni bénéfice.' + (U.associe ? '' : role('DIRECTION') ? ' Alan ou Sakinah répond à chaque demande.' : ' La Direction répond à chaque demande.')), champ('Meuble', C.meuble), champ('Dimensions (L × P × H)', C.dimensions), champ('Couleur(s) et finition', C.couleurs), bois && champ('Bois souhaité', bois), champ('Précisions', C.notes),
+        m && h('h2', {}, 'Matières'), m && doux('Si tu ne les connais pas encore, laisse vide : on les note plus tard dans la commande.'), m && m.zone, !m && doux('Le montant est calculé ensuite, quand les matières sont comptées.'), err, b, doux('Tout est payé avant que le meuble parte.')]);
+    }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
+  } };
+  ECRANS.matiere = { menu: 'approuver', droit: 'dirMatieresDecider', f: function (z, id) {
+    chercher('approuver', function (r) { return r.matieres || []; }, id, z, 'Commande au prix matières', function (m) {
+      var qui = m.par.replace(' (essai)', ''), err = erreurZone(), n = texte();
+      function rep(decision, texteFait) { var x = { decision: decision, note: n.value.trim(), motif: n.value.trim() }; if (decision === 'refuser' && x.motif.length < 3) { err.textContent = 'Écris pourquoi, dans la note.'; n.focus(); return; } decider(id, 'dirMatieresDecider', [SITE, id, x], texteFait); }
+      mettre(z, [h('h1', {}, m.meuble), doux('Demandé par ' + qui + ', ' + quand(m.recu).toLowerCase() + ' · prix matières'), carte(h('div', {}, m.dimensions), h('div', {}, m.couleurs), m.essence && rang('Bois', h('b', {}, m.essence + (m.bois ? ', ' + String(m.bois).replace('.', ',') + ' m³' : ''))), m.autres > 0 && rang('Autres matières', h('b', {}, usd(m.autres))), m.notes && h('div', { class: 'g-trait' }, '« ' + m.notes + ' »'), !m.bois && !m.autres && doux('Matières pas encore comptées : à noter ensuite dans la commande.')),
+        m.vu && info('Déjà vue par ' + m.vu.par, m.vu.note, 'att'), champ('Note pour ' + qui, n, 'Obligatoire pour refuser.'), err, btn('Accepter', function () { rep('accepter', function (r) { return 'Commande ' + r.numero + ' créée pour ' + qui + '.'; }); }, 'vert haut', 'check'),
+        duo(btn('En attente', function () { rep('attente', qui + ' sait que tu as vu la demande.'); }, 'clair', 'eye'), btn('Refuser', function () { rep('refuser', 'Refusé. ' + qui + ' reçoit la réponse.'); }, 'rouge', 'x')), doux('Accepter crée la commande au nom de ' + qui + '. L’équipe ne voit que son statut, jamais les montants.')]);
+    });
+  } };
+  ECRANS.acces = { menu: 'approuver', droit: 'dirMatieresAcces', f: function (z) {
+    var l = h('div', { class: 'g-pile' }, attente()); mettre(z, [retour('À approuver', 'approuver'), h('h1', {}, 'Prix matières'), doux('Qui peut demander une commande au prix matières. Chaque demande passe ensuite par toi ou Sakinah.'.replace(/toi ou Sakinah/, /Sakinah/.test(U.nom) ? 'toi ou Alan' : 'toi ou Sakinah')), l]);
+    function dessiner(R) {
+      vider(l); mettre(l, h('div', { class: 'g-liste' }, R.personnes.map(function (p) {
+        var b = p.toujours ? tag('Toujours', 'bleu') : btn(p.autorise ? 'Retirer' : 'Autoriser', function () { occupe(b, '…', ecriture('dirMatieresAutoriser', [SITE, p.matricule, !p.autorise])).then(function (x) { garder('acces', x); dessiner(x); toast(p.autorise ? p.nom + ' ne peut plus demander.' : p.nom + ' peut maintenant demander.'); }, function (e) { toast(e.message); }); }, p.autorise ? 'clair court' : 'court', null, { style: 'flex:none' });
+        return h('div', { class: 'g-lig' }, h('span', {}, p.nom, h('div', { class: 'g-doux' }, p.toujours ? 'Demande, comme les autres' : p.autorise ? 'Autorisé par ' + p.par + ', ' + quand(p.le) : 'Pas autorisé')), b);
+      })));
+      if (!R.personnes.length) mettre(l, doux('Aucun compte sur ce site.'));
+    }
+    suivre('acces', dessiner);
   } };
 
   /* ================= nouveau chiffrage ================= */
@@ -755,36 +903,38 @@
       var C = { description: texte({ placeholder: 'Table à manger 8 places' }), dimensions: texte({ placeholder: '200 × 90 × 75 cm' }), couleurs: texte({ placeholder: 'Bois naturel verni, pieds noirs' }), taille: liste(P.tailles.map(function (t) { return t.nom; }), '', 'Choisir…'), essence: liste(P.essences.map(function (t) { return t.nom; }), '', 'Choisir…'), notes: texte() };
       ['bois', 'chutes', 'autres', 'pg', 'pm', 'pp', 'f', 'jours'].forEach(function (x) { C[x] = montant('', null, true); });
       var prixFixe = montant('', perime), aide = doux(''), zPrix = h('div'), cas = choix([['', 'Normal'], ['surplace', 'Travail sur place']].concat(U.prixMatieres ? [['matieres', 'Prix matières']] : []), '', function (x) {
-        aide.textContent = x === 'surplace' ? 'Main-d’œuvre chez le client (pose, finitions, réparation), rien à livrer. Peut être terminé avant le paiement.' : x === 'matieres' ? 'Pour la Direction, ou une personne qu’elle autorise : seules les matières sont payées. Écris les vraies matières.' : '';
+        aide.textContent = x === 'surplace' ? 'Main-d’œuvre chez le client (pose, finitions, réparation), rien à livrer. Peut être terminé avant le paiement.' : x === 'matieres' ? 'Seules les matières sont payées, ni main-d’œuvre ni bénéfice. Écris les vraies matières.' : '';
+        zTaille.classList.toggle('hidden', x === 'matieres');
         vider(zPrix); if (x === 'surplace' && U.voitCouts) zPrix.appendChild(champ('Prix du travail ($)', prixFixe, 'Vide : prix calculé avec la taille et les matières.')); perime();
       }, 'Cas');
       Object.keys(C).forEach(function (x) { C[x].addEventListener('input', perime); C[x].addEventListener('change', perime); });
       function perime() { vider(res); }
+      var zTaille = champ('Taille de commande', C.taille);
       function lire() {
         var d = { date: auj() }; Object.keys(C).forEach(function (x) { d[x] = /^(bois|chutes|autres|pg|pm|pp|f|jours)$/.test(x) ? (C[x].value.trim() === '' ? '' : String(nb(C[x].value))) : C[x].value.trim(); });
         d.cas = cas.v || undefined; if (cas.v === 'surplace' && U.voitCouts && prixFixe.value.trim()) d.prix = String(nb(prixFixe.value));
         if (d.description.length < 3) throw new Error(cas.v === 'surplace' ? 'Écris le travail à faire.' : 'Écris le nom du meuble.');
         if (cas.v !== 'surplace' && d.dimensions.length < 3) throw new Error('Écris les dimensions.');
         if (cas.v !== 'surplace' && d.couleurs.length < 3) throw new Error('Écris la ou les couleurs.');
-        if (!d.taille && !d.prix) throw new Error('Choisis la taille de commande.');
+        if (cas.v === 'matieres') d.taille = ''; else if (!d.taille && !d.prix) throw new Error('Choisis la taille de commande.');
         return d;
       }
       var calc = btn('Calculer le prix', function () {
         err.textContent = ''; var d; try { d = lire(); } catch (e) { err.textContent = e.message; return; }
         occupe(calc, 'Calcul…', lecture('dirChiffrageCalculer', [SITE, d])).then(function (r) {
           vider(res); var ch = r.comparatif.filter(function (x) { return x.choisi; })[0] || r.comparatif[0];
-          mettre(res, [ch.matieres !== undefined ? h('div', { class: 'g-carte' }, rang('À payer (matières)', num(usd(ch.matieres), 'grand')), rang('Prix client normal', num(usd(ch.affiche), 'petit')), doux('Si les matières changent en cours de route, le prix suit.')) : h('div', { class: 'g-carte' }, rang('Prix à annoncer', num(usd(ch.affiche), 'grand')), ch.minimum !== undefined && !d.prix && rang('Prix minimum (repère)', num(usd(ch.minimum), 'petit')), ch.cout !== undefined && !d.prix && rang('Coût', num(usd(ch.cout), 'petit'))),
+          mettre(res, [ch.matieres !== undefined ? h('div', { class: 'g-carte' }, rang('À payer (matières)', num(usd(ch.matieres), 'grand')), doux('Si les matières changent en cours de route, le prix suit.')) : h('div', { class: 'g-carte' }, rang('Prix à annoncer', num(usd(ch.affiche), 'grand')), ch.minimum !== undefined && !d.prix && rang('Prix minimum (repère)', num(usd(ch.minimum), 'petit')), ch.cout !== undefined && !d.prix && rang('Coût', num(usd(ch.cout), 'petit'))),
             r.comparatif.length > 1 && !d.cas && h('div', { class: 'g-liste' }, r.comparatif.map(function (x) { return h('button', { type: 'button', class: 'g-lig' + (x.choisi ? ' gris' : ''), onclick: function () { C.essence.value = x.nom; perime(); calc.click(); } }, h('span', {}, x.nom + (x.choisi ? ' (choisi)' : '')), h('b', {}, usd(x.affiche))); })), ok]);
         }, function (e) { err.textContent = e.message; });
       }, 'clair haut', 'calc');
       var ok = btn('Enregistrer le chiffrage', function () {
         err.textContent = ''; var d; try { d = lire(); d.cle = k; if (pour.v === 'nouvelle') { var c = cli.lire(); d.client = c.client; d.nouveauClient = c.nouveauClient; d.type = 'Client'; } else if (pour.v === 'ajout') { if (!cmd.value) throw new Error('Choisis la commande.'); d.commande = cmd.value; } else { if (dq.value.trim().length < 2) throw new Error('Écris le nom du client.'); d.demande = true; d.clientTexte = dq.value.trim(); } } catch (e) { err.textContent = e.message; return; }
-        occupe(ok, 'Enregistrement… (jusqu’à 30 s)', ecriture('dirChiffrageCreer', [SITE, d])).then(function (r) {
+        occupe(ok, 'Enregistrement…', ecritureSure('dirChiffrageCreer', [SITE, d])).then(function (r) {
           ['commandes', 'chiffrage', 'prep'].forEach(function (q) { try { localStorage.removeItem(kc(q)); } catch (e) {} });
-          if (r.fiche) { DERNIERE = { r: r, titre: 'Chiffrage enregistré' }; aller('odoo/' + r.numero); } else { toast('Demande de prix enregistrée.'); aller('ventes'); }
+          if (r.fiche) { DERNIERE = { r: r, titre: 'Chiffrage enregistré' }; aller('odoo/' + r.numero); } else if (r.numero) { toast('Commande ' + r.numero + ' enregistrée.'); aller('commande/' + r.numero); } else { toast('Demande de prix enregistrée.'); aller('ventes'); }
         }, function (e) { err.textContent = e.reseau ? 'Pas de réponse. Appuie encore une fois : rien ne sera enregistré deux fois.' : e.message; });
       }, 'vert haut', 'check');
-      mettre(z, [h('h2', {}, 'Pour qui ?'), pour, zp, h('h2', {}, 'Quel cas ?'), cas, aide, h('h2', {}, 'Le meuble ou le travail'), champ('Nom du meuble ou du travail', C.description), zPrix, champ('Dimensions (L × P × H)', C.dimensions), champ('Couleur(s) et finition', C.couleurs), champ('Taille de commande', C.taille), h('h2', {}, 'Matières'), duo(champ('Essence', C.essence), champ('Bois acheté (m³)', C.bois)), champ('Autres matières ($)', C.autres),
+      mettre(z, [h('h2', {}, 'Pour qui ?'), pour, zp, h('h2', {}, 'Quel cas ?'), cas, aide, h('h2', {}, 'Le meuble ou le travail'), champ('Nom du meuble ou du travail', C.description), zPrix, champ('Dimensions (L × P × H)', C.dimensions), champ('Couleur(s) et finition', C.couleurs), zTaille, h('h2', {}, 'Matières'), duo(champ('Essence', C.essence), champ('Bois acheté (m³)', C.bois)), champ('Autres matières ($)', C.autres),
         h('details', { class: 'g-plus' }, h('summary', {}, 'Portes, fauteuils, chutes, délai'), duo(champ('Portes grandes', C.pg), champ('moyennes', C.pm), champ('petites', C.pp)), duo(champ('Fauteuils', C.f), champ('Chutes (m³)', C.chutes), champ('Jours estimés', C.jours)), champ('Notes', C.notes)), err, calc, res]);
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
   } };
@@ -822,13 +972,14 @@
     }
     U = u; SITE = u.site; $('qui').textContent = ''; mettre($('qui'), [u.nom, h('br'), u.siteNom.replace(/\s*\(.*\)/, '')]); barreEssai(); return true;
   }
-  function demarrer() {
+  function demarrer(encore) {
     if (!LM.lire(CLE)) { $('nav').classList.add('hidden'); connexion(); return; }
     var c = garde('init'), deja = c && pret(c.v); if (deja) { SITE = c.v.site; afficher(); } else if (!c) { vider($('vue')).appendChild(attente()); }
     lecture('gestionInit', [SITE]).then(function (u) { garder('init', u); var change = !deja || JSON.stringify(u) !== JSON.stringify(c.v); if (change && pret(u)) afficher(); viderFile(); }, function (e) {
+      if (/non reconnu/i.test(e.message) && !encore) { setTimeout(function () { demarrer(true); }, 3000); return; } // jamais déconnecté sur un seul refus
       if (/non reconnu/i.test(e.message)) { LM.garder(CLE, ''); U = null; $('nav').classList.add('hidden'); connexion(); return; }
       if (deja) { bande(e.reseau ? 'Pas de réseau, tu peux continuer' : e.message, e.reseau); return; }
-      vider($('vue')); mettre($('vue'), carte(h('b', {}, 'Impossible d’ouvrir l’app'), h('div', {}, e.message), btn('Réessayer', demarrer, 'clair'), ESSAI && btn('Revenir à moi-même', function () { ESSAI = ''; LM.garder('lamano_essai', ''); demarrer(); }, 'clair')));
+      vider($('vue')); mettre($('vue'), carte(h('b', {}, 'Impossible d’ouvrir l’app'), h('div', {}, e.message), btn('Réessayer', function () { demarrer(); }, 'clair'), ESSAI && btn('Revenir à moi-même', function () { ESSAI = ''; LM.garder('lamano_essai', ''); demarrer(); }, 'clair')));
     });
   }
   // Clavier ouvert : la barre du bas ne cache pas le champ (comme direction.html).

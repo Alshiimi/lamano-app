@@ -70,7 +70,7 @@ body.ge .g-essai select { width: auto; flex: 0 1 180px; min-height: 40px; paddin
 .g-voile { position: fixed; inset: 0; z-index: 40; background: rgba(20,26,34,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
 .g-voile img { max-width: 100%; max-height: 78vh; border-radius: 8px; } .g-voile .g-btn { max-width: 340px; }
 details.g-plus summary { cursor: pointer; font-weight: 700; color: var(--bois-fonce); min-height: 40px; display: flex; align-items: center; }
-details.g-plus[open] { display: flex; flex-direction: column; gap: 14px; }
+details.g-plus[open] > * + * { margin-top: 14px; }
 .g-pile { display: flex; flex-direction: column; gap: 14px; }
 .g-err { color: #96190f; font-weight: 700; }
 .g-suggest { max-height: 264px; overflow-y: auto; }
@@ -78,3 +78,6 @@ details.g-plus[open] { display: flex; flex-direction: column; gap: 14px; }
 
 .g-pile:empty, .g-err:empty, body.ge main > div:empty { display: none; }
 .g-rang > .lien { flex: none; padding: 6px 0; }
+.g-tel { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 8px; }
+body.ge .g-tel select { padding-left: 10px; }
+.g-liste > .g-lig + .g-lig { border-top: 1px solid var(--trait); }
