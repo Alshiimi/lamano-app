@@ -588,7 +588,7 @@
       function maj() {
         var c = calc(); vider(prixZ); mettre(prixZ, [rang('Prix', num(usd(c.prix), 'grand')), c.r && doux('Remise acceptée par ' + c.r.decidePar + ' (prix annoncé ' + usd(c.plein) + ')'), h('div', { class: 'g-doux' }, descr(p)), !c.r && doux('Pour un autre prix : « Demander une remise » d’abord.')]);
         if (dep.v !== ancien) { ancien = dep.v; vider(zd); if (dep.v && dep.v !== 'emporte') mettre(zd, duo(champ('Jour', jour), champ('Heure', hr))); if (dep.v === 'livraison') mettre(zd, [champ('Adresse', adr), champ('Référence', rf), champ('Frais de livraison, payés par le client ($)', fr)]); }
-        vider(tot); mettre(tot, carte(rang(c.frais ? 'Pièce + livraison' : 'Pièce', num(usd(c.total), 'petit')), rang(h('b', {}, 'Reste à payer'), num(usd(Math.max(0, c.total - c.recu)))), dep.v === 'emporte' && c.recu < c.total - 0.5 && h('div', { class: 'g-err' }, 'Il part avec la pièce sans avoir tout payé. La Direction sera prévenue.')));
+        vider(tot); mettre(tot, carte(rang(c.frais ? 'Pièce + livraison' : 'Pièce', num(usd(c.total), 'petit')), rang(h('b', {}, 'Reste à payer'), num(usd(Math.max(0, c.total - c.recu)))), dep.v && c.recu < c.total - 0.5 && (dep.v === 'emporte' ? h('div', { class: 'g-err' }, 'Pour emporter la pièce, il paie tout : il manque ' + usd(c.total - c.recu) + '.') : doux('Tout doit être payé avant ' + (dep.v === 'livraison' ? 'la livraison.' : 'le retrait.')))));
         vider(b); mettre(b, [ic('check', 20), c.recu > 0 ? 'Vendre et encaisser ' + usd(c.recu) : 'Vendre sans encaisser']);
       }
       var b = btn('', envoyer, 'vert haut');
@@ -602,7 +602,7 @@
           if (dep.v !== 'emporte' && !jour.value) throw new Error('Choisis le jour.');
           if (dep.v === 'livraison' && adr.value.trim().length < 3) throw new Error('Écris l’adresse de livraison.');
           if (dep.v === 'livraison' && fr.value.trim() === '') throw new Error('Écris les frais de livraison (0 si offerts).');
-          if (dep.v === 'emporte' && !(c.recu > 0)) throw new Error('Il ne peut pas emporter la pièce sans rien payer.');
+          if (dep.v === 'emporte' && c.recu < c.total - 0.5) throw new Error('Rien ne part avant le paiement complet : il manque ' + usd(c.total - c.recu) + '. Encaisse tout, ou choisis « On livre » ou « Il revient la chercher ».');
           if (c.recu > c.total + 0.5) throw new Error('C’est plus que le total.');
         } catch (e) { err.textContent = e.message; return; }
         var x = { cle: k, piece: id, unite: !!unite.v, client: d.client, nouveauClient: d.nouveauClient, date: auj(), remise: c.r ? c.r.id : undefined, depart: { mode: dep.v, jour: jour.value, heure: hr.value.trim(), adresse: adr.value.trim(), reference: rf.value.trim(), frais: String(c.frais) }, paiement: c.recu > 0 ? { montant: String(c.recu) } : undefined };
@@ -691,6 +691,9 @@
 
   /* ================= ventes : commandes ================= */
   function tagStatut(c) { return h('span', { class: 'g-tag', style: 'background:' + (c.couleur || '#EFEFEF') + ';color:' + (c.couleurTexte || '#2C2C2C') }, c.statut || 'À chiffrer'); }
+  // Rien ne part avant le paiement complet, frais de livraison compris (même règle dans le script : exigerToutPaye_).
+  function aPayer(c) { return c.type === 'Interne' ? 0 : c.vendue ? c.reste || 0 : Math.max(0, c.total - c.paye); }
+  function prete(c) { return /^Pr[eê]t/.test(c.statut); }
   function finie(c) { return /^(Livrée|Refusée\/Perdue|Au showroom|En stock)$/.test(c.statut); }
   ECRANS.ventes = { menu: 'ventes', droit: 'dirCommandes', f: function (z, quoi) {
     var F = [['cours', 'En cours'], ['pretes', 'Prêtes'], ['pipeline', 'Proformas'], ['tout', 'Toutes']], f = quoi === 'pretes' ? 'pretes' : 'cours', q = texte({ placeholder: 'Client, article ou N°', type: 'search', 'aria-label': 'Chercher une commande' }), l = h('div', { class: 'g-pile' }, attente()), D = null;
@@ -702,12 +705,12 @@
       var x = D.liste.filter(function (c) {
         if (c.type === 'Interne') return false;
         if (t) return simple([c.numero, c.client, c.proforma].concat(c.articles.map(function (a) { return a.nom; })).join(' ')).indexOf(t) >= 0;
-        return f === 'tout' || (f === 'pretes' ? /^Pr[eê]t/.test(c.statut) : f === 'pipeline' ? !c.vendue && !finie(c) : c.vendue && (!finie(c) || c.reste > 0.5));
+        return f === 'tout' || (f === 'pretes' ? prete(c) : f === 'pipeline' ? !c.vendue && !finie(c) : c.vendue && (!finie(c) || c.reste > 0.5));
       });
       if (!x.length) mettre(l, doux(t ? 'Rien trouvé.' : 'Aucune commande ici.'));
       x.forEach(function (c) {
         l.appendChild(h('button', { type: 'button', class: 'g-carte', style: 'text-align:left;font:inherit;cursor:pointer;color:inherit', onclick: function () { aller('commande/' + c.numero); } }, rang(h('b', {}, c.numero + ' · ' + c.client), tagStatut(c)), doux(c.articles.map(function (a) { return a.nom; }).join(' · ')),
-          c.total > 0 && rang(c.vendue ? 'Reste à payer' : 'Montant', num(usd(c.vendue ? c.reste : c.total), 'petit')), c.departJour && doux((c.depart === 'Livraison' ? 'Livraison ' : 'Retrait ') + jourLong(c.departJour) + (c.departHeure ? ', ' + c.departHeure : ''))));
+          c.total > 0 && rang(c.vendue ? (prete(c) && c.reste > 0.5 ? 'À payer avant le départ' : 'Reste à payer') : 'Montant', num(usd(c.vendue ? c.reste : c.total), 'petit')), c.departJour && doux((c.depart === 'Livraison' ? 'Livraison ' : 'Retrait ') + jourLong(c.departJour) + (c.departHeure ? ', ' + c.departHeure : ''))));
       });
     }
     suivre('commandes', function (r) { D = r; dessiner(); });
@@ -718,9 +721,10 @@
       if (touche) return; var c = R.liste.filter(function (x) { return x.numero === numero; })[0]; vider(z); mettre(z, retour('Ventes', 'ventes'));
       if (!c) return mettre(z, vieux ? attente() : carte('Commande introuvable.'));
       var err = erreurZone(), st = liste(R.statuts.map(function (s) { return s.nom; }), c.statut, c.statut ? undefined : 'Choisir…', function () { touche = true; }), no = h('textarea', { value: c.notes, oninput: function () { touche = true; } });
-      var b = btn('Enregistrer', function () { err.textContent = ''; occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { numero: c.numero, statut: st.value === c.statut ? undefined : st.value, notes: no.value.trim() === c.notes ? undefined : no.value.trim() }])).then(function (r) { try { localStorage.removeItem(kc('commandes')); } catch (e) {} toast(r.modifie ? 'Enregistré.' : 'Rien à changer.'); touche = false; afficher(); }, function (e) { err.textContent = e.message; }); });
+      var b = btn('Enregistrer', function () { err.textContent = ''; if (/^Livrée/.test(st.value) && st.value !== c.statut && aPayer(c) > 0.5) { err.textContent = 'Rien ne part avant le paiement complet : il reste ' + usd(aPayer(c)) + ' à encaisser.'; return; }
+        occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { numero: c.numero, statut: st.value === c.statut ? undefined : st.value, notes: no.value.trim() === c.notes ? undefined : no.value.trim() }])).then(function (r) { try { localStorage.removeItem(kc('commandes')); } catch (e) {} toast(r.modifie ? 'Enregistré.' : 'Rien à changer.'); touche = false; afficher(); }, function (e) { err.textContent = e.message; }); });
       mettre(z, [rang(h('h1', {}, c.numero), tagStatut(c)), h('div', {}, h('b', {}, c.client), c.telephone && doux(c.telephone)),
-        c.total > 0 ? carte(rang('Total' + (c.frais ? ' (livraison ' + usd(c.frais) + ' comprise)' : ''), num(usd(c.total), 'petit')), rang('Payé', num(usd(c.paye), 'petit')), c.vendue && rang(h('b', {}, 'Reste à payer'), num(usd(c.reste)), 'g-trait'), U.voitCouts && c.marge !== null && c.marge !== undefined && rang('Marge', h('span', {}, usd(c.marge) + (c.margePct !== null && c.margePct !== undefined ? ' · ' + pct(c.margePct) : '')))) : info('Pas encore de prix', 'Le prix arrive avec la proforma Odoo.', 'neutre'),
+        c.total > 0 ? carte(rang('Total' + (c.frais ? ' (livraison ' + usd(c.frais) + ' comprise)' : ''), num(usd(c.total), 'petit')), rang('Payé', num(usd(c.paye), 'petit')), c.vendue && rang(h('b', {}, 'Reste à payer'), num(usd(c.reste)), 'g-trait'), prete(c) && aPayer(c) > 0.5 && h('div', { class: 'g-err' }, 'À encaisser avant le départ : rien ne sort avant.'), U.voitCouts && c.marge !== null && c.marge !== undefined && rang('Marge', h('span', {}, usd(c.marge) + (c.margePct !== null && c.margePct !== undefined ? ' · ' + pct(c.margePct) : '')))) : info('Pas encore de prix', 'Le prix arrive avec la proforma Odoo.', 'neutre'),
         c.depart && carte(rang(h('b', {}, c.depart), c.departJour && h('span', {}, jourLong(c.departJour))), c.departHeure && doux(c.departHeure), c.departAdresse && h('div', {}, c.departAdresse)),
         c.type !== 'Interne' && duo(peut('dirBonEnregistrer') && c.statut !== 'Refusée/Perdue' && !(c.vendue && c.reste <= 0) ? btn('Encaisser', function () { aller('encaisser/' + c.numero); }, 'vert', 'plus') : null, btn('Fiche Odoo', function () { aller('odoo/' + c.numero); }, 'clair', 'doc')),
         h('h2', {}, c.articles.length > 1 ? c.articles.length + ' articles' : 'Article'), c.articles.map(function (a) { return article(c, a); }),
