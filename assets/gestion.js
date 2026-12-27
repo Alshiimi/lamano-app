@@ -692,7 +692,9 @@
   /* ================= ventes : commandes ================= */
   function tagStatut(c) { return h('span', { class: 'g-tag', style: 'background:' + (c.couleur || '#EFEFEF') + ';color:' + (c.couleurTexte || '#2C2C2C') }, c.statut || 'À chiffrer'); }
   // Rien ne part avant le paiement complet, frais de livraison compris (même règle dans le script : exigerToutPaye_).
-  function aPayer(c) { return c.type === 'Interne' ? 0 : c.vendue ? c.reste || 0 : Math.max(0, c.total - c.paye); }
+  // Le script calcule « avantDepart » (sans les travaux sur place, qui n'ont rien à livrer).
+  function aPayer(c) { return c.avantDepart !== undefined ? c.avantDepart : c.type === 'Interne' ? 0 : c.vendue ? c.reste || 0 : Math.max(0, c.total - c.paye); }
+  function auPrixMatieres(c) { return c.articles.some(function (a) { return a.type === 'Prix matières'; }); }
   function prete(c) { return /^Pr[eê]t/.test(c.statut); }
   function finie(c) { return /^(Livrée|Refusée\/Perdue|Au showroom|En stock)$/.test(c.statut); }
   ECRANS.ventes = { menu: 'ventes', droit: 'dirCommandes', f: function (z, quoi) {
@@ -710,7 +712,7 @@
       if (!x.length) mettre(l, doux(t ? 'Rien trouvé.' : 'Aucune commande ici.'));
       x.forEach(function (c) {
         l.appendChild(h('button', { type: 'button', class: 'g-carte', style: 'text-align:left;font:inherit;cursor:pointer;color:inherit', onclick: function () { aller('commande/' + c.numero); } }, rang(h('b', {}, c.numero + ' · ' + c.client), tagStatut(c)), doux(c.articles.map(function (a) { return a.nom; }).join(' · ')),
-          c.total > 0 && rang(c.vendue ? (prete(c) && c.reste > 0.5 ? 'À payer avant le départ' : 'Reste à payer') : 'Montant', num(usd(c.vendue ? c.reste : c.total), 'petit')), c.departJour && doux((c.depart === 'Livraison' ? 'Livraison ' : 'Retrait ') + jourLong(c.departJour) + (c.departHeure ? ', ' + c.departHeure : ''))));
+          c.total > 0 && rang(c.vendue ? (prete(c) && aPayer(c) > 0.5 ? 'À payer avant le départ' : 'Reste à payer') : 'Montant', num(usd(c.vendue ? c.reste : c.total), 'petit')), c.departJour && doux((c.depart === 'Livraison' ? 'Livraison ' : 'Retrait ') + jourLong(c.departJour) + (c.departHeure ? ', ' + c.departHeure : ''))));
       });
     }
     suivre('commandes', function (r) { D = r; dessiner(); });
@@ -723,7 +725,7 @@
       var err = erreurZone(), st = liste(R.statuts.map(function (s) { return s.nom; }), c.statut, c.statut ? undefined : 'Choisir…', function () { touche = true; }), no = h('textarea', { value: c.notes, oninput: function () { touche = true; } });
       var b = btn('Enregistrer', function () { err.textContent = ''; if (/^Livrée/.test(st.value) && st.value !== c.statut && aPayer(c) > 0.5) { err.textContent = 'Rien ne part avant le paiement complet : il reste ' + usd(aPayer(c)) + ' à encaisser.'; return; }
         occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { numero: c.numero, statut: st.value === c.statut ? undefined : st.value, notes: no.value.trim() === c.notes ? undefined : no.value.trim() }])).then(function (r) { try { localStorage.removeItem(kc('commandes')); } catch (e) {} toast(r.modifie ? 'Enregistré.' : 'Rien à changer.'); touche = false; afficher(); }, function (e) { err.textContent = e.message; }); });
-      mettre(z, [rang(h('h1', {}, c.numero), tagStatut(c)), h('div', {}, h('b', {}, c.client), c.telephone && doux(c.telephone)),
+      mettre(z, [rang(h('h1', {}, c.numero), tagStatut(c)), h('div', {}, h('b', {}, c.client), c.telephone && doux(c.telephone)), auPrixMatieres(c) && doux('Commande au prix matières'),
         c.total > 0 ? carte(rang('Total' + (c.frais ? ' (livraison ' + usd(c.frais) + ' comprise)' : ''), num(usd(c.total), 'petit')), rang('Payé', num(usd(c.paye), 'petit')), c.vendue && rang(h('b', {}, 'Reste à payer'), num(usd(c.reste)), 'g-trait'), prete(c) && aPayer(c) > 0.5 && h('div', { class: 'g-err' }, 'À encaisser avant le départ : rien ne sort avant.'), U.voitCouts && c.marge !== null && c.marge !== undefined && rang('Marge', h('span', {}, usd(c.marge) + (c.margePct !== null && c.margePct !== undefined ? ' · ' + pct(c.margePct) : '')))) : info('Pas encore de prix', 'Le prix arrive avec la proforma Odoo.', 'neutre'),
         c.depart && carte(rang(h('b', {}, c.depart), c.departJour && h('span', {}, jourLong(c.departJour))), c.departHeure && doux(c.departHeure), c.departAdresse && h('div', {}, c.departAdresse)),
         c.type !== 'Interne' && duo(peut('dirBonEnregistrer') && c.statut !== 'Refusée/Perdue' && !(c.vendue && c.reste <= 0) ? btn('Encaisser', function () { aller('encaisser/' + c.numero); }, 'vert', 'plus') : null, btn('Fiche Odoo', function () { aller('odoo/' + c.numero); }, 'clair', 'doc')),
@@ -733,10 +735,10 @@
     function article(c, a) {
       var dim = texte({ value: a.dimensions, placeholder: '120 × 80 × 45 cm' }), cou = texte({ value: a.couleurs, placeholder: 'Bois naturel, tissu vert olive' }), e = erreurZone(), prix = a.prixVendu || a.prixAnnonce || a.prixCalcule;
       var b = btn('Enregistrer la description', function () { e.textContent = ''; occupe(b, 'Envoi…', ecriture('dirCommandeMaj', [SITE, { article: a.numArt, dimensions: dim.value.trim(), couleurs: cou.value.trim() }])).then(function () { try { localStorage.removeItem(kc('commandes')); } catch (x) {} toast('Description enregistrée.'); afficher(); }, function (x) { e.textContent = x.message; }); }, 'clair');
-      return carte(rang(h('b', {}, a.nom), num(usd(prix), 'petit')), doux([a.numArt, a.essence, a.statut !== c.statut && a.statut].filter(Boolean).join(' · ')), a.prixVendu && a.prixAnnonce && a.prixVendu < a.prixAnnonce && doux('Remise de ' + pct(1 - a.prixVendu / a.prixAnnonce) + ' (prix annoncé ' + usd(a.prixAnnonce) + ')'),
+      return carte(rang(h('b', {}, a.nom), num(usd(prix), 'petit')), doux([a.numArt, a.type === 'Travail sur place' && 'travail sur place', a.essence, a.statut !== c.statut && a.statut].filter(Boolean).join(' · ')), a.prixVendu && a.prixAnnonce && a.prixVendu < a.prixAnnonce && doux('Remise de ' + pct(1 - a.prixVendu / a.prixAnnonce) + ' (prix annoncé ' + usd(a.prixAnnonce) + ')'),
         a.dimensions && a.couleurs ? h('div', { class: 'g-doux' }, descr(a)) : null,
         h('details', { class: 'g-plus', open: !(a.dimensions && a.couleurs) && !finie(c) }, h('summary', {}, a.dimensions && a.couleurs ? 'Changer la description' : 'Compléter la description'), champ('Dimensions (L × P × H)', dim), champ('Couleur(s) et finition', cou), e, b),
-        peut('dirRemiseDemander') && !finie(c) && !c.soldee && prix > 0 && c.type !== 'Interne' && btn('Demander une remise', function () { aller('demander-remise/' + a.numArt); }, 'clair'));
+        peut('dirRemiseDemander') && a.type !== 'Prix matières' && !finie(c) && !c.soldee && prix > 0 && c.type !== 'Interne' && btn('Demander une remise', function () { aller('demander-remise/' + a.numArt); }, 'clair'));
     }
   } };
 
@@ -752,22 +754,27 @@
       mettre(zp, numero ? champ('Commande', cmd) : cli.zone);
       var C = { description: texte({ placeholder: 'Table à manger 8 places' }), dimensions: texte({ placeholder: '200 × 90 × 75 cm' }), couleurs: texte({ placeholder: 'Bois naturel verni, pieds noirs' }), taille: liste(P.tailles.map(function (t) { return t.nom; }), '', 'Choisir…'), essence: liste(P.essences.map(function (t) { return t.nom; }), '', 'Choisir…'), notes: texte() };
       ['bois', 'chutes', 'autres', 'pg', 'pm', 'pp', 'f', 'jours'].forEach(function (x) { C[x] = montant('', null, true); });
+      var prixFixe = montant('', perime), aide = doux(''), zPrix = h('div'), cas = choix([['', 'Normal'], ['surplace', 'Travail sur place']].concat(U.prixMatieres ? [['matieres', 'Prix matières']] : []), '', function (x) {
+        aide.textContent = x === 'surplace' ? 'Main-d’œuvre chez le client (pose, finitions, réparation), rien à livrer. Peut être terminé avant le paiement.' : x === 'matieres' ? 'Pour la Direction, ou une personne qu’elle autorise : seules les matières sont payées. Écris les vraies matières.' : '';
+        vider(zPrix); if (x === 'surplace' && U.voitCouts) zPrix.appendChild(champ('Prix du travail ($)', prixFixe, 'Vide : prix calculé avec la taille et les matières.')); perime();
+      }, 'Cas');
       Object.keys(C).forEach(function (x) { C[x].addEventListener('input', perime); C[x].addEventListener('change', perime); });
       function perime() { vider(res); }
       function lire() {
         var d = { date: auj() }; Object.keys(C).forEach(function (x) { d[x] = /^(bois|chutes|autres|pg|pm|pp|f|jours)$/.test(x) ? (C[x].value.trim() === '' ? '' : String(nb(C[x].value))) : C[x].value.trim(); });
-        if (d.description.length < 3) throw new Error('Écris le nom du meuble.');
-        if (d.dimensions.length < 3) throw new Error('Écris les dimensions.');
-        if (d.couleurs.length < 3) throw new Error('Écris la ou les couleurs.');
-        if (!d.taille) throw new Error('Choisis la taille de commande.');
+        d.cas = cas.v || undefined; if (cas.v === 'surplace' && U.voitCouts && prixFixe.value.trim()) d.prix = String(nb(prixFixe.value));
+        if (d.description.length < 3) throw new Error(cas.v === 'surplace' ? 'Écris le travail à faire.' : 'Écris le nom du meuble.');
+        if (cas.v !== 'surplace' && d.dimensions.length < 3) throw new Error('Écris les dimensions.');
+        if (cas.v !== 'surplace' && d.couleurs.length < 3) throw new Error('Écris la ou les couleurs.');
+        if (!d.taille && !d.prix) throw new Error('Choisis la taille de commande.');
         return d;
       }
       var calc = btn('Calculer le prix', function () {
         err.textContent = ''; var d; try { d = lire(); } catch (e) { err.textContent = e.message; return; }
         occupe(calc, 'Calcul…', lecture('dirChiffrageCalculer', [SITE, d])).then(function (r) {
           vider(res); var ch = r.comparatif.filter(function (x) { return x.choisi; })[0] || r.comparatif[0];
-          mettre(res, [h('div', { class: 'g-carte' }, rang('Prix à annoncer', num(usd(ch.affiche), 'grand')), ch.minimum !== undefined && rang('Prix minimum (repère)', num(usd(ch.minimum), 'petit')), ch.cout !== undefined && rang('Coût', num(usd(ch.cout), 'petit'))),
-            r.comparatif.length > 1 && h('div', { class: 'g-liste' }, r.comparatif.map(function (x) { return h('button', { type: 'button', class: 'g-lig' + (x.choisi ? ' gris' : ''), onclick: function () { C.essence.value = x.nom; perime(); calc.click(); } }, h('span', {}, x.nom + (x.choisi ? ' (choisi)' : '')), h('b', {}, usd(x.affiche))); })), ok]);
+          mettre(res, [ch.matieres !== undefined ? h('div', { class: 'g-carte' }, rang('À payer (matières)', num(usd(ch.matieres), 'grand')), rang('Prix client normal', num(usd(ch.affiche), 'petit')), doux('Si les matières changent en cours de route, le prix suit.')) : h('div', { class: 'g-carte' }, rang('Prix à annoncer', num(usd(ch.affiche), 'grand')), ch.minimum !== undefined && !d.prix && rang('Prix minimum (repère)', num(usd(ch.minimum), 'petit')), ch.cout !== undefined && !d.prix && rang('Coût', num(usd(ch.cout), 'petit'))),
+            r.comparatif.length > 1 && !d.cas && h('div', { class: 'g-liste' }, r.comparatif.map(function (x) { return h('button', { type: 'button', class: 'g-lig' + (x.choisi ? ' gris' : ''), onclick: function () { C.essence.value = x.nom; perime(); calc.click(); } }, h('span', {}, x.nom + (x.choisi ? ' (choisi)' : '')), h('b', {}, usd(x.affiche))); })), ok]);
         }, function (e) { err.textContent = e.message; });
       }, 'clair haut', 'calc');
       var ok = btn('Enregistrer le chiffrage', function () {
@@ -777,7 +784,7 @@
           if (r.fiche) { DERNIERE = { r: r, titre: 'Chiffrage enregistré' }; aller('odoo/' + r.numero); } else { toast('Demande de prix enregistrée.'); aller('ventes'); }
         }, function (e) { err.textContent = e.reseau ? 'Pas de réponse. Appuie encore une fois : rien ne sera enregistré deux fois.' : e.message; });
       }, 'vert haut', 'check');
-      mettre(z, [h('h2', {}, 'Pour qui ?'), pour, zp, h('h2', {}, 'Le meuble'), champ('Nom du meuble', C.description), champ('Dimensions (L × P × H)', C.dimensions), champ('Couleur(s) et finition', C.couleurs), champ('Taille de commande', C.taille), h('h2', {}, 'Matières'), duo(champ('Essence', C.essence), champ('Bois acheté (m³)', C.bois)), champ('Autres matières ($)', C.autres),
+      mettre(z, [h('h2', {}, 'Pour qui ?'), pour, zp, h('h2', {}, 'Quel cas ?'), cas, aide, h('h2', {}, 'Le meuble ou le travail'), champ('Nom du meuble ou du travail', C.description), zPrix, champ('Dimensions (L × P × H)', C.dimensions), champ('Couleur(s) et finition', C.couleurs), champ('Taille de commande', C.taille), h('h2', {}, 'Matières'), duo(champ('Essence', C.essence), champ('Bois acheté (m³)', C.bois)), champ('Autres matières ($)', C.autres),
         h('details', { class: 'g-plus' }, h('summary', {}, 'Portes, fauteuils, chutes, délai'), duo(champ('Portes grandes', C.pg), champ('moyennes', C.pm), champ('petites', C.pp)), duo(champ('Fauteuils', C.f), champ('Chutes (m³)', C.chutes), champ('Jours estimés', C.jours)), champ('Notes', C.notes)), err, calc, res]);
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
   } };
