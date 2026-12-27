@@ -46,6 +46,20 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 28/12/2026 · **App Gestion v6, essais d'Alan sur téléphone** (« vraiment très lent », 5 à 8 min pour partir au retour du réseau) :
+  - **L'écran n'attend jamais un envoi** : `saisir()` affiche la suite tout de suite, l'envoi finit derrière ; un refus rouvre le formulaire tel quel,
+    ou reste « À revoir » si la personne est partie ailleurs. Une décision passe par `decider(id, …)` (la liste revient, « Envoi… »).
+  - **Toute écriture avec une clé passe par `ecritureSure`** (2e appel à 12 s, 3e à 28 s, le script reconnaît la clé). Sans clé (décision, statut) :
+    `ecriture`, jamais doublée. Au retour du réseau, les envois bloqués sont coupés (`vols`) et relancés ; la file repasse toutes les 8 s.
+    `navigator.onLine` peut rester faux alors que le réseau est revenu : ne jamais s'y fier seul.
+  - Écrans préparés en arrière-plan depuis l'accueil (`prechauffer`). Un formulaire s'ouvre avec les données gardées, puis se corrige (`neuf`, `frais`).
+  - Après un paiement : la commande du client (`payer`, `cartePaye`), jamais l'accueil. « Mes demandes » = un seul écran (`mesdem`), onglet du bas
+    pour ceux qui n'approuvent pas. Pas de bouton « C'est écrit » : une réponse est vue quand l'écran est ouvert.
+  - Téléphone : `zoneTel(pays)`, liste des pays donnée par le script (`PAYS`, Ventes.gs) ; ne pas la recopier dans la page.
+  - Commande au prix matières : si `cachee(c)`, aucun montant n'est arrivé du script ; ne rien calculer, montrer le statut.
+  - Déconnexion seulement après deux refus « non reconnu » de suite (un refus passager a été vu le 28/12).
+  - `details` : l'espace entre les champs se fait par `margin-top` (flex + gap ne marche plus dans Chrome récent).
+
 - 27/12/2026 · **App Gestion (`gestion.html`, `assets/gestion.js`, `assets/gestion.css`, `sw-gestion.js`)**, module C2.5 :
   - Parle directement au projet Gestion (pas de relais par le Pointage). Les écrans viennent des `droits` renvoyés par `gestionInit` : ne
     jamais écrire une règle de rôle qui n'existe pas aussi dans le script.
