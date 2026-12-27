@@ -46,6 +46,19 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 27/12/2026 · **App Gestion (`gestion.html`, `assets/gestion.js`, `assets/gestion.css`, `sw-gestion.js`)**, module C2.5 :
+  - Parle directement au projet Gestion (pas de relais par le Pointage). Les écrans viennent des `droits` renvoyés par `gestionInit` : ne
+    jamais écrire une règle de rôle qui n'existe pas aussi dans le script.
+  - Changer `gestion.js` ou `gestion.css` : augmenter `?v=` dans `gestion.html`, pousser d'abord les fichiers `assets/`, attendre
+    qu'ils soient servis, puis la page. `version.json` ne bouge pas (il suit `app.js`).
+  - Le service worker ne couvre que `gestion.html` (portée limitée) et passe toujours par le réseau d'abord. Ne jamais élargir sa
+    portée aux autres pages : le bandeau de mise à jour ne marcherait plus.
+  - Une saisie d'argent passe par `saisir()` : gardée sur le téléphone (IndexedDB, photos comprises) avant l'envoi, même clé à chaque
+    essai. La vente au showroom et le chiffrage demandent le réseau (N° de commande), mais se renvoient sans doublon.
+  - Avant la bascule, la page refuse un autre site que TST (`gestionInit.test`) : GESTION_KIN vise encore la copie de test.
+  - Essai local : le vrai code du script tourne derrière la page avec le faux classeur des tests (Playwright, 390 px, réseau coupé
+    compris). Pour essayer en ligne comme une autre personne : `gestion.html?site=TST`, liste « Essai comme ».
+
 - 26/12/2026 · Lieu d'une personne (`g.lieuJ`, script v5.2) : `g.absence` contient aussi « Mission (…) ». Pour savoir si quelqu'un est
   vraiment absent, utiliser `absent(g)`, jamais `g.absence` seul : une équipe affectée à un chantier travaille (elle doit rester dans le
   planning, les heures sup. et les « Pas encore arrivé »). Le lieu de base (`base: true`) = atelier ; nom affiché par `nomLieu(code)`.
