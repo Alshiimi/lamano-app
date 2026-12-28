@@ -46,6 +46,9 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 28/12/2026 · **App unique (décision d'Alan, plan section 4k)** : une seule app, chacun ses accès, sur téléphone. Aucun nouvel écran dans `direction.html`, `index.html` ou une
+  nouvelle page : tout nouvel écran va dans `gestion.html`, qui devient l'app unique. Dans les anciennes pages, seulement des corrections. Garder les noms d'actions du serveur.
+
 - 28/12/2026 · **App Direction après la bascule** (trouvé en testant chaque écran, pas seulement chaque appel) :
   - `D.gestion` (dirInit, Pointage 5.4) = le site a basculé. Alors **un seul endroit par tâche** : commandes, chiffrage, encaissement et demandes dans
     `gestion.html` (`lienGestion(r)`, classes `vers-ge` / `sans-ge`, attribut `data-ge`, `aller('ge', route)`). Case vidée dans Config = anciens écrans de retour.
