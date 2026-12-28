@@ -1210,6 +1210,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       else { ta.select(); msg(mz, 'Sélectionné : fais Copier.', 'info'); }
     });
     enc.addEventListener('click', function () {
+      if (D.gestion && x.numero) { aller('ge', 'encaisser/' + x.numero); return; }
       var solde = x.groupe === 'livree';
       aller('argent', 'caisse');
       bnOuvrir({ registre: 'Caisse', sens: 'Entrée', categorie: solde ? 'Solde client (livraison)' : 'Acomptes clients', commande: x.nom, tiers: x.client,
@@ -1282,7 +1283,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
       cat = sel.value;
     }
     // Commande pour les acomptes et soldes clients
-    var cmds = !p ? [] : (cat === 'Acomptes clients' ? p.commandesAcompte : (cat === 'Solde client (livraison)' ? p.commandesSolde : null));
+    var cmds = !p ? [] : (cat === 'Acomptes clients' || cat === 'Paiement client' ? p.commandesAcompte : (cat === 'Solde client (livraison)' ? p.commandesSolde : null));
     // Correction ou bon venu d'une commande : la commande d'origine reste proposée même si elle n'est plus « ouverte ».
     if (cmds && BN.pref && BN.pref.commande && cat === BN.pref.categorie && cmds.indexOf(BN.pref.commande) < 0) cmds = cmds.concat([BN.pref.commande]);
     $('bnBlocCmd').classList.toggle('hidden', !cmds);
@@ -1317,6 +1318,8 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     BN.prep = null; BN.reg = pref ? pref.registre : caReg; BN.sens = pref ? pref.sens : ''; BN.int = ''; BN.envoi = false; bnChoix('bnInt', '');
     ['bnIMontant', 'bnIRef', 'bnIDonne', 'bnIRecu'].forEach(function (i) { $(i).value = ''; });
     BN.dev = pref && pref.devise ? pref.devise : ''; BN.devAuto = false;
+    // Nouveau système : une seule catégorie « Paiement client », « Salaires équipe » (les anciens bons gardent l'ancien nom).
+    if (D.gestion && pref && pref.categorie) pref.categorie = ({ 'Acomptes clients': 'Paiement client', 'Solde client (livraison)': 'Paiement client', 'Salaires direction/admin': 'Salaires équipe' })[pref.categorie] || pref.categorie;
     BN.cle = hasard(); BN.corr = pref && pref.corr ? pref.corr : null; BN.pref = pref; BN.prefFait = false;
     ['bnNum', 'bnMontant', 'bnChange', 'bnTiers', 'bnDes'].forEach(function (i) { $(i).value = ''; });
     $('bnBlocNum').classList.add('hidden'); $('bnNumAutre').classList.toggle('hidden', !!BN.corr);
