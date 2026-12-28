@@ -110,27 +110,28 @@
 
   /* ================= appels au script ================= */
   var vols = []; // écritures parties, sans réponse pour l'instant
-  function envoi(action, args, delai, ecrit) {
+  function envoi(action, args, delai, ecrit_) {
     var ctrl = window.AbortController ? new AbortController() : null, m = setTimeout(function () { if (ctrl) ctrl.abort(); }, delai);
-    if (ecrit && ctrl) vols.push(ctrl);
+    if (ecrit_ && ctrl) vols.push(ctrl);
     var finVol = function () { clearTimeout(m); vols = vols.filter(function (x) { return x !== ctrl; }); };
     var perdu = function () { finVol(); var e = new Error('Pas de connexion internet. Réessaie dans un instant.'); e.reseau = true; throw e; };
     return fetch(API, { method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ a: action, essai: ESSAI || undefined, args: [LM.lire(CLE)].concat(args) }) })
       .then(function (r) { if (!r.ok) return perdu(); return r.json().then(function (j) { finVol(); return j; }, perdu); }, perdu)
-      .then(function (j) { if (!j.ok) { var e = new Error(j.err || 'Erreur'); e.passager = !!j.passager; throw e; } return j.r; });
+      .then(function (j) { if (!j.ok) { var e = new Error(j.err || 'Erreur'); e.passager = !!j.passager; throw e; } if (ecrit_ && action !== 'dirJustificatifAjouter') ecrit(); return j.r; });
   }
   // Lecture : un appel perdu ne répond jamais. On en relance un 2e à 14 s, un 3e à 32 s ; la première réponse gagne.
   function lecture(action, args) { return doubler(action, args, 14000, 32000, 3, false); }
   // Écriture avec une clé (bon, vente, chiffrage, demande) : même principe, sans risque de doublon, le script reconnaît la clé et
   // rend la première réponse. Avant le 28/12, un envoi perdu bloquait 90 s, puis encore 90 s : 5 à 8 min au retour du réseau.
-  function ecritureSure(action, args) { return doubler(action, args, 12000, 28000, 5, true); }
-  function doubler(action, args, t2, t3, max, ecrit) {
+  // vite : saisie gardée qui repart au retour du réseau (le 1er appel part souvent avant que le réseau marche vraiment).
+  function ecritureSure(action, args, vite) { return doubler(action, args, vite ? 6000 : 12000, vite ? 14000 : 28000, 5, true); }
+  function doubler(action, args, t2, t3, max, ecrit_) {
     return new Promise(function (ok, ko) {
       var fini = false, lances = 0, echecs = 0;
       function lancer() {
         if (fini || lances >= max) return; lances++;
-        envoi(action, args, 45000, ecrit).then(function (r) { if (!fini) { fini = true; ok(r); } }, function (e) {
+        envoi(action, args, 45000, ecrit_).then(function (r) { if (!fini) { fini = true; ok(r); } }, function (e) {
           if (fini) return; if (!e.reseau && !e.passager) { fini = true; ko(e); return; }
           echecs++; if (echecs >= max || (navigator.onLine === false && echecs >= lances)) { fini = true; ko(e); } else if (echecs >= lances) setTimeout(lancer, 1500);
         });
@@ -138,15 +139,33 @@
       lancer(); setTimeout(lancer, t2); setTimeout(lancer, t3);
     });
   }
-  function ecriture(action, args) { return envoi(action, args, 90000); }
+  function ecriture(action, args) { return envoi(action, args, 90000).then(function (r) { ecrit(); return r; }); }
 
   /* Données gardées sur le téléphone : l'écran s'affiche tout de suite, la réponse fraîche suit. */
   function kc(k) { return 'lamano_g1_' + LM.lire(CLE).slice(-8) + '_' + SITE + '_' + ESSAI + '_' + k; }
   function garde(k) { try { return JSON.parse(localStorage.getItem(kc(k)) || 'null'); } catch (e) { return null; } }
   function garder(k, v) { try { localStorage.setItem(kc(k), JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
   var SOURCES = { accueil: ['dirAccueilGestion'], prep: ['dirBonPrep'], approuver: ['dirApprobations'], remises: ['dirRemises'], commandes: ['dirCommandes'], catalogue: ['dirCatalogue'], chiffrage: ['dirChiffragePrep'], mesdem: ['dirMesDemandes'], acces: ['dirMatieresAcces'] };
-  function oublier() { [].forEach.call(arguments, function (k) { try { localStorage.removeItem(kc(k)); } catch (e) {} }); }
-  function charger(k) { var s = SOURCES[k]; return lecture(s[0], [SITE]).then(function (r) { garder(k, r); return r; }); }
+  function oublier() { [].forEach.call(arguments, function (k) { delete ENVOL[k]; try { localStorage.removeItem(kc(k)); } catch (e) {} }); }
+  // Lectures demandées au même moment = un seul appel (dirLot). Une lecture déjà en route est partagée, sauf si une écriture est passée entre-temps.
+  var ENVOL = {}, LOT = [], ECRITURE = 0;
+  function charger(k) {
+    var e = ENVOL[k]; if (e && e.apres === ECRITURE) return e.p;
+    e = ENVOL[k] = { apres: ECRITURE, qui: ESSAI, site: SITE };
+    e.p = new Promise(function (ok, ko) { LOT.push({ k: k, ok: ok, ko: ko }); if (LOT.length === 1) setTimeout(partirLot, 25); }).then(function (r) {
+      if (ENVOL[k] === e) delete ENVOL[k]; if (e.qui === ESSAI && e.site === SITE && e.apres === ECRITURE) garder(k, r); return r;
+    }, function (x) { if (ENVOL[k] === e) delete ENVOL[k]; throw x; });
+    return e.p;
+  }
+  function partirLot() {
+    var l = LOT; LOT = [];
+    if (l.length === 1) { lecture(SOURCES[l[0].k][0], [SITE]).then(l[0].ok, l[0].ko); return; }
+    lecture('dirLot', [SITE, l.map(function (x) { return SOURCES[x.k][0]; })]).then(function (r) {
+      l.forEach(function (x) { var y = r[SOURCES[x.k][0]] || { err: 'Erreur' }; if (y.ok) x.ok(y.r); else { var e = new Error(y.err || 'Erreur'); e.passager = !!y.passager; x.ko(e); } });
+    }, function (e) { l.forEach(function (x) { x.ko(e); }); });
+  }
+  // Une écriture est passée : tout ce qui est gardé date d'avant. Les listes sont rafraîchies derrière, en un appel.
+  function ecrit() { ECRITURE = Date.now(); clearTimeout(ecrit.m); ecrit.m = setTimeout(function () { prechauffer(); }, 1200); }
   function heure(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ').replace(/^0(\d)/, '$1'); }
   // suivre('commandes', f) : f(données, ancienne?) une ou deux fois, tant que l'écran n'a pas changé.
   function suivre(k, f, ko) {
@@ -174,16 +193,23 @@
     return base || (base = new Promise(function (ok, ko) {
       var r = indexedDB.open('lamano_gestion', 1);
       r.onupgradeneeded = function () { r.result.createObjectStore('file', { keyPath: 'cle' }); };
-      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { base = null; ko(r.error); };
+      r.onsuccess = function () { r.result.onclose = function () { base = null; }; ok(r.result); }; r.onerror = function () { base = null; ko(r.error); };
     }));
   }
-  function tx(mode, f) { return db().then(function (d) { return new Promise(function (ok, ko) { var t = d.transaction('file', mode), q = f(t.objectStore('file')); t.oncomplete = function () { ok(q && q.result); }; t.onerror = t.onabort = function () { ko(t.error); }; }); }); }
-  function fileLire() { return tx('readonly', function (s) { return s.getAll(); }).then(function (l) { return (l || []).filter(function (x) { return x.site === SITE && x.essai === ESSAI && x.jeton === LM.lire(CLE).slice(-8); }).sort(function (a, b) { return a.quand - b.quand; }); }, function () { return []; }); }
-  function fileMettre(x) { return tx('readwrite', function (s) { return s.put(x); }).catch(function () {}); }
-  function fileOter(k) { return tx('readwrite', function (s) { return s.delete(k); }).catch(function () {}); }
+  // Un téléphone peut couper cette mémoire quand l'app passe en arrière-plan (réglages, mode avion) : on la rouvre une fois ; MEM (la page) sert
+  // de secours. Sans ça, une saisie gardée ne partait qu'après avoir rafraîchi (Alan, 28/12).
+  var MEM = {};
+  function tx(mode, f) {
+    function essai() { return Promise.race([tx1(mode, f), new Promise(function (ok, ko) { setTimeout(function () { ko(new Error('mémoire du téléphone')); }, 4000); })]); }
+    return essai().catch(function () { base = null; return essai(); });
+  }
+  function tx1(mode, f) { return db().then(function (d) { return new Promise(function (ok, ko) { var t = d.transaction('file', mode), q = f(t.objectStore('file')); t.oncomplete = function () { ok(q && q.result); }; t.onerror = t.onabort = function () { ko(t.error); }; }); }); }
+  function fileLire() { return tx('readonly', function (s) { return s.getAll(); }).catch(function () { return Object.keys(MEM).map(function (k) { return MEM[k]; }); }).then(function (l) { return (l || []).filter(function (x) { return x.site === SITE && x.essai === ESSAI && x.jeton === LM.lire(CLE).slice(-8); }).sort(function (a, b) { return a.quand - b.quand; }); }, function () { return []; }); }
+  function fileMettre(x) { MEM[x.cle] = x; return tx('readwrite', function (s) { return s.put(x); }).catch(function () {}); }
+  function fileOter(k) { delete MEM[k]; return tx('readwrite', function (s) { return s.delete(k); }).catch(function () {}); }
   var enCours = {};
   // Envoie une saisie : d'abord ses documents (un par un, gardés dès qu'ils sont partis), puis elle.
-  function partir(x) {
+  function partir(x, vite) {
     if (enCours[x.cle]) return enCours[x.cle];
     var p = (x.docs || []).reduce(function (suite, d) {
       return suite.then(function () {
@@ -192,7 +218,7 @@
       });
     }, Promise.resolve()).then(function () {
       if (x.docs && x.docs.length) x.args[1].justificatifs = x.docs.map(function (d) { return d.id; });
-      return ecritureSure(x.action, x.args);
+      return ecritureSure(x.action, x.args, vite);
     }).then(function (r) { delete enCours[x.cle]; return fileOter(x.cle).then(function () { return r; }); }, function (e) { delete enCours[x.cle]; throw e; });
     return (enCours[x.cle] = p);
   }
@@ -208,25 +234,30 @@
     });
   }
   function rafraichir() { if (/^#?(accueil|caisse|demandes|approuver)?$/.test(location.hash.split('/')[0]) && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) afficher(); }
-  // Écran « gardé sur ce téléphone » encore ouvert quand la saisie part : il se met à jour tout seul. clé → suite(réponse)
+  // Écran « gardé sur ce téléphone » encore ouvert : il montre l'envoi en cours, puis le résultat. clé → suite(réponse), avec
+  // { encours: true } quand la saisie part et { gardee: true } si le réseau manque encore.
   var QUANDPARTIE = {};
-  var vidage = false, tours = 0;
+  var vidage = 0, tours = 0;
   function viderFile(force) {
     // Certains téléphones disent encore « hors ligne » alors que le réseau est revenu : on essaie quand même un tour sur quatre.
-    if (vidage || !U || (navigator.onLine === false && force !== true && ++tours % 4)) return; vidage = true;
+    if ((vidage && Date.now() - vidage < 90000) || !U || (navigator.onLine === false && force !== true && ++tours % 4)) return;
+    var moi = vidage = Date.now(), libre = function () { if (vidage === moi) vidage = 0; };
     fileLire().then(function (l) {
       l = l.filter(function (x) { return !x.erreur && Date.now() - x.quand > 1000 && !enCours[x.cle]; });
       return l.reduce(function (s, x) {
         return s.then(function (stop) {
           if (stop) return true;
-          return partir(x).then(function (r) { var suite = QUANDPARTIE[x.cle]; delete QUANDPARTIE[x.cle]; if (suite) suite(r); toast(x.titre + ' : parti' + (r.numero ? ', bon ' + r.numero : '') + '.'); return false; }, function (e) {
-            if (e.reseau || e.passager) return true;
-            x.erreur = e.message; return fileMettre(x).then(function () { toast('À revoir : ' + x.titre + '. ' + e.message); return false; });
+          var suite = QUANDPARTIE[x.cle]; if (suite && navigator.onLine !== false) suite({ encours: true });
+          return partir(x, true).then(function (r) { delete QUANDPARTIE[x.cle]; if (suite) suite(r); toast(x.titre + ' : parti' + (r.numero ? ', bon ' + r.numero : '') + '.'); return false; }, function (e) {
+            if (e.reseau || e.passager) { if (suite) suite({ gardee: true }); return true; }
+            delete QUANDPARTIE[x.cle]; x.erreur = e.message; return fileMettre(x).then(function () { toast('À revoir : ' + x.titre + '. ' + e.message); if (suite) aller('accueil'); return false; });
           });
         });
       }, Promise.resolve(false)).then(function () { if (l.length) rafraichir(); });
-    }).then(function () { vidage = false; }, function () { vidage = false; });
+    }).then(libre, libre);
   }
+  // Bouton « Envoyer maintenant » d'une saisie gardée : coupe un envoi bloqué et relance.
+  function envoyerMaintenant(b) { b.disabled = true; setTimeout(function () { b.disabled = false; }, 4000); vols.slice().forEach(function (c) { c.abort(); }); vidage = 0; viderFile(true); }
   // Au retour du réseau (ou de la personne dans l'app) : les envois bloqués sont coupés et relancés tout de suite, puis toutes les 8 s.
   function bientot() { setTimeout(viderFile, 4000); }
   setInterval(viderFile, 8000);
@@ -308,10 +339,24 @@
     l.forEach(function (x) { n.appendChild(h('button', { type: 'button', class: x[2] === actif ? 'on' : '', 'aria-current': x[2] === actif ? 'page' : null, onclick: function () { if (/html/.test(x[2])) location.href = x[2]; else aller(x[2]); } }, ic(x[0], 24), x[1])); });
   }
   var ECRANS = {};
+  // Nouvelle version de l'app en ligne : la page se recharge toute seule au prochain changement d'écran, jamais pendant une saisie.
+  var MAVERSION = Number((/gestion\.js\?v=(\d+)/.exec((document.currentScript || {}).src || '') || [])[1] || 0), NOUVELLE = 0, vuVersion = Date.now();
+  function chercherVersion() {
+    if (!MAVERSION || navigator.onLine === false || Date.now() - vuVersion < 5 * 60000) return; vuVersion = Date.now();
+    fetch('gestion.html', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var n = Number((/gestion\.js\?v=(\d+)/.exec(t) || [])[1] || 0); if (n > MAVERSION) NOUVELLE = n; }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) chercherVersion(); });
+  setInterval(chercherVersion, 10 * 60000);
+  function recharger(nom) {
+    if (!NOUVELLE || vols.length || nom === 'odoo') return false;
+    try { if (sessionStorage.getItem('lamano_g_maj') === String(NOUVELLE)) return false; sessionStorage.setItem('lamano_g_maj', String(NOUVELLE)); } catch (e) { return false; } // une seule fois par version : jamais de boucle
+    location.replace('gestion.html?site=' + encodeURIComponent(SITE) + '&maj=' + NOUVELLE + location.hash); return true;
+  }
   function afficher() {
     if (!U) return;
     var p = location.hash.slice(1).split('/').map(decodeURIComponent), nom = ECRANS[p[0]] ? p[0] : 'accueil', e = ECRANS[nom];
     if (e.droit && !peut(e.droit)) { nom = 'accueil'; e = ECRANS.accueil; }
+    if (recharger(nom)) return;
     VUE++; bande(); menu(typeof e.menu === 'function' ? e.menu() : e.menu); window.scrollTo(0, 0);
     e.f(vider($('vue')), p[1], p[2]);
   }
@@ -370,8 +415,8 @@
   } };
   // Les listes des autres écrans sont préparées en arrière-plan : ils s'ouvrent ensuite tout de suite.
   function prechauffer(v) {
-    var l = [['prep', 'dirBonPrep'], ['commandes', 'dirCommandes'], ['catalogue', 'dirCatalogue'], ['chiffrage', 'dirChiffragePrep']].filter(function (x) { var c = garde(x[0]); return peut(x[1]) && (!c || Date.now() - c.t > 5 * 60000); });
-    setTimeout(function suite() { if (v !== VUE || !l.length || navigator.onLine === false) return; charger(l.shift()[0]).then(suite, function () {}); }, 2500);
+    var l = [['prep', 'dirBonPrep'], ['commandes', 'dirCommandes'], ['catalogue', 'dirCatalogue'], ['chiffrage', 'dirChiffragePrep']].filter(function (x) { var c = garde(x[0]); return peut(x[1]) && (!c || c.t < ECRITURE || Date.now() - c.t > 5 * 60000); });
+    setTimeout(function () { if ((v && v !== VUE) || !l.length || navigator.onLine === false || !U) return; l.forEach(function (x) { charger(x[0]).catch(function () {}); }); }, v ? 1200 : 0);
   }
   // Paiements, remises et prix matières : une seule liste, la plus récente d'abord.
   function demandesDe(M) {
@@ -412,13 +457,13 @@
         // L'écran suivant s'affiche tout de suite, l'envoi continue derrière ; un refus ramène au formulaire, tel quel.
         var formulaire = [].slice.call(z.childNodes);
         fini({ encours: true }, dem, n, dev.v, bon.designation);
-        saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation).then(function (r) { oublier('mesdem', 'accueil'); charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); if (r.gardee) QUANDPARTIE[k] = function (x) { fini(x, dem || x.enAttente, n, dev.v, bon.designation); }; }, function (e) { if (v !== VUE) return; vider(z); formulaire.forEach(function (x) { z.appendChild(x); }); err.textContent = e.message; err.scrollIntoView({ block: 'center' }); });
+        saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation).then(function (r) { oublier('mesdem', 'accueil'); charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); if (r.gardee) QUANDPARTIE[k] = function (x) { if (!x.encours && !x.gardee) oublier('mesdem', 'accueil'); fini(x, dem || x.enAttente, n, dev.v, bon.designation); }; }, function (e) { if (v !== VUE) return; vider(z); formulaire.forEach(function (x) { z.appendChild(x); }); err.textContent = e.message; err.scrollIntoView({ block: 'center' }); });
       }
       function fini(r, dem2, n, d, t) {
         if (v !== VUE) return; vider(z); if (r.encours) window.scrollTo(0, 0);
         mettre(z, [h('h1', {}, r.encours ? (dem2 ? 'Demande en route' : 'Dépense notée') : r.gardee ? 'Gardé sur ce téléphone' : (r.enAttente ? 'Demande envoyée' : 'Dépense enregistrée')),
           carte(rang(num(argent(n, d), 'grand'), tag(r.encours ? 'Envoi en cours…' : r.gardee ? 'Partira toute seule' : (r.enAttente ? 'Envoyée' : 'Enregistrée'), r.encours ? 'neutre' : r.gardee ? 'att' : (r.enAttente ? 'bleu' : 'ok'))), h('div', {}, t), r.encours && doux('Tu peux continuer : l’envoi se termine tout seul.'), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.note && r.numero && doux(r.note),
-            r.gardee ? doux('Pas de réseau : la saisie part dès qu’il revient. N’efface pas l’app avant.') : (r.enAttente ? doux('On te prévient dès qu’une décision est prise. Ne paie rien avant.') : null)),
+            r.gardee ? [doux('Pas de réseau : la saisie part dès qu’il revient. Laisse l’app ouverte.'), btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair')] : (r.enAttente ? doux('On te prévient dès qu’une décision est prise. Ne paie rien avant.') : null)),
           duo(btn('Nouvelle saisie', function () { afficher(); }, 'clair', 'plus'), btn(dem2 ? 'Mes demandes' : 'Voir la caisse', function () { aller(dem2 ? 'demandes' : 'caisse'); }))]);
       }
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(h('div', {}, e.message), btn('Réessayer', afficher, 'clair'))); } });
@@ -580,7 +625,8 @@
     aller('commande/' + c.numero);
     var arrive = function (r) {
       if (r.gardee) QUANDPARTIE[bon.cle] = arrive;
-      p.etat = r.gardee ? 'gardee' : 'ok'; p.bon = r.numero; p.reste = r.reste; oublier('prep', 'accueil');
+      if (r.encours || r.gardee) { p.etat = r.encours ? 'encours' : 'gardee'; if (montre()) afficher(); return; }
+      p.etat = 'ok'; p.bon = r.numero; p.reste = r.reste; oublier('prep', 'accueil');
       var g = garde('commandes'), x = g && g.v.liste.filter(function (y) { return y.numero === c.numero; })[0];
       if (x && !r.gardee && r.totalPaye !== null && r.totalPaye !== undefined) { x.paye = r.totalPaye; x.reste = r.reste; x.vendue = true; x.avantDepart = Math.min(x.avantDepart === undefined ? r.reste : x.avantDepart, r.reste); garder('commandes', g.v); }
       if (montre()) afficher(); else toast('Encaissé : ' + usd(n) + (r.numero ? ', bon ' + r.numero : '') + '.');
@@ -590,7 +636,7 @@
   function cartePaye(numero) {
     var p = PAYES[numero]; if (!p) return null;
     return carte(rang(h('span', {}, 'Paiement de ', h('b', {}, usd(p.montant))), tag({ encours: 'Envoi en cours…', ok: 'Encaissé', gardee: 'Partira tout seul', non: 'Pas enregistré' }[p.etat], { encours: 'neutre', ok: 'ok', gardee: 'att', non: 'non' }[p.etat])),
-      p.bon && h('div', { class: 'g-bon' }, 'N° du bon', num(p.bon, 'petit')), p.err && h('div', { class: 'g-err' }, p.err), p.etat === 'non' && btn('Recommencer', function () { delete PAYES[numero]; aller('encaisser/' + numero); }, 'clair'));
+      p.bon && h('div', { class: 'g-bon' }, 'N° du bon', num(p.bon, 'petit')), p.err && h('div', { class: 'g-err' }, p.err), p.etat === 'gardee' && btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair'), p.etat === 'non' && btn('Recommencer', function () { delete PAYES[numero]; aller('encaisser/' + numero); }, 'clair'));
   }
 
   /* ================= 6. showroom ================= */
