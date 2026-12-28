@@ -52,6 +52,8 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
   - **Toute écriture avec une clé passe par `ecritureSure`** (2e appel à 12 s, 3e à 28 s, le script reconnaît la clé). Sans clé (décision, statut) :
     `ecriture`, jamais doublée. Au retour du réseau, les envois bloqués sont coupés (`vols`) et relancés ; la file repasse toutes les 8 s.
     `navigator.onLine` peut rester faux alors que le réseau est revenu : ne jamais s'y fier seul.
+  - Un écran « Gardé sur ce téléphone » se met à jour seul quand la saisie part : `QUANDPARTIE[clé]` (rempli par l'écran, lu par `viderFile`).
+    Tout nouvel écran qui affiche une saisie gardée fait pareil, sinon il annonce « Partira toute seule » alors que c'est déjà parti.
   - Écrans préparés en arrière-plan depuis l'accueil (`prechauffer`). Un formulaire s'ouvre avec les données gardées, puis se corrige (`neuf`, `frais`).
   - Après un paiement : la commande du client (`payer`, `cartePaye`), jamais l'accueil. « Mes demandes » = un seul écran (`mesdem`), onglet du bas
     pour ceux qui n'approuvent pas. Pas de bouton « C'est écrit » : une réponse est vue quand l'écran est ouvert.
