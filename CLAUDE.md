@@ -88,7 +88,8 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
     essai. La vente au showroom et le chiffrage demandent le réseau (N° de commande), mais se renvoient sans doublon.
   - Reste à payer avant un départ : toujours `aPayer(c)`, qui lit `c.avantDepart` calculé par le script (un « Travail sur place » n'y compte pas).
     Ne jamais refaire « total − payé » dans la page. « Prix matières » n'est proposé que si `gestionInit.prixMatieres` est vrai.
-  - Avant la bascule, la page refuse un autre site que TST (`gestionInit.test`) : GESTION_KIN vise encore la copie de test.
+  - Kinshasa est en service depuis le 28/12/2026 : `gestion.html?site=KIN` écrit dans le vrai fichier. Tout essai se fait avec `?site=TST`, jamais sur KIN.
+    La page refuse encore un site dont le fichier est une copie de test (`gestionInit.test`), sauf TST.
   - Essai local : le vrai code du script tourne derrière la page avec le faux classeur des tests (Playwright, 390 px, réseau coupé
     compris). Pour essayer en ligne comme une autre personne : `gestion.html?site=TST`, liste « Essai comme ».
 
