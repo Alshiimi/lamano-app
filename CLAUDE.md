@@ -46,7 +46,7 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
-- 28/12/2026 · **Site du showroom** : l'app y mène (« Voir le site », « Page de la pièce »). L'adresse est écrite UNE fois dans `gestion.js` (`SITE_WEB`) et trois fois dans `direction.html` : à changer
+- 28/12/2026 · **Site du showroom** : l'app y mène (« Voir le site », « Page de la pièce »). L'adresse est écrite UNE fois dans `gestion.js` (`SITE_WEB`) et 5 fois dans `direction.html` (`grep showroom.lamano`) : à changer
   là le jour où il rejoint lamano.africa. Un guide ou une aide dans l'app est signé « Direction LaMano », jamais un nom de personne.
 - 28/12/2026 · **Passage à l'app unique sans rien réinstaller** : `index.html` devra renvoyer vers l'app unique (même domaine, donc la clé du téléphone suit). Ne jamais supprimer `index.html` ni changer
   le domaine : l'icône déjà posée sur les téléphones des ouvriers l'ouvre. À essayer sur un Android et un iPhone d'abord.
