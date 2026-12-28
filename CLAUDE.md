@@ -46,6 +46,17 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 28/12/2026 · **App Direction après la bascule** (trouvé en testant chaque écran, pas seulement chaque appel) :
+  - `D.gestion` (dirInit, Pointage 5.4) = le site a basculé. Alors **un seul endroit par tâche** : commandes, chiffrage, encaissement et demandes dans
+    `gestion.html` (`lienGestion(r)`, classes `vers-ge` / `sans-ge`, attribut `data-ge`, `aller('ge', route)`). Case vidée dans Config = anciens écrans de retour.
+  - Pourquoi : l'ancien chiffrage envoyait le client en texte libre (refusé), l'ancien écran Commandes comptait le paiement entier sur chaque article,
+    « Encaisser » visait l'ancienne catégorie, « Paiement client » ne demandait pas la commande, et le secours « formulaire Google » n'était relié à rien.
+    Un relais qui répond « ok » ne prouve pas que l'écran marche : après un changement de format, remplir chaque formulaire de l'ancienne page sur TST.
+  - Restent dans Direction seulement : équipe, présences, planning, absences, messages, paie, personnel, téléphones bureau, change / dépôt / retrait, annuler ou
+    corriger un bon, prix et visites du showroom, relance WhatsApp d'un client, catégories de travail.
+  - Prix minimum affiché pendant la saisie d'un prix : `mini(x)`, même règle que `prixMinimumDe_` du script, à changer ensemble.
+  - Si `curl` est refusé vers app.lamano.africa, vérifier le fichier servi par le navigateur AVANT le second envoi.
+
 - 28/12/2026 · **App Gestion v6, essais d'Alan sur téléphone** (« vraiment très lent », 5 à 8 min pour partir au retour du réseau) :
   - **L'écran n'attend jamais un envoi** : `saisir()` affiche la suite tout de suite, l'envoi finit derrière ; un refus rouvre le formulaire tel quel,
     ou reste « À revoir » si la personne est partie ailleurs. Une décision passe par `decider(id, …)` (la liste revient, « Envoi… »).
