@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var API = 'https://script.google.com/macros/s/AKfycbz1y1qqfKKEFkNZNE4v8jL5wqdL-6aGwCEJzgmF_DGeV1et7g_JWzm7oRr12X3rbPo4pg/exec';
-  var CLE = 'lamano_appareil', ODOO = 'https://lamano.odoo.com/odoo/sales/new', PHOTOS = 'https://showroom.lamano.africa/img/';
+  var CLE = 'lamano_appareil', ODOO = 'https://lamano.odoo.com/odoo/sales/new', SITE_WEB = 'https://showroom.lamano.africa/', PHOTOS = SITE_WEB + 'img/';
   var $ = LM.$, U = null, VUE = 0, DERNIERE = null; // DERNIERE : dernière vente ou dernier chiffrage enregistré (fiche Odoo)
   var url = new URLSearchParams(location.search);
   var SITE = (url.get('site') || '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -646,14 +646,14 @@
   ECRANS.showroom = { menu: 'showroom', droit: 'dirCatalogue', f: function (z) {
     var filtre = 'Toutes', l = h('div', { class: 'g-pile' }, attente()), pieces = null, puces = h('div', { class: 'g-puces' });
     ['Toutes', 'En vente', 'Réservée', 'Vendue'].forEach(function (f) { puces.appendChild(h('button', { type: 'button', class: f === filtre ? 'on' : '', onclick: function () { filtre = f; [].forEach.call(puces.children, function (b, i) { b.classList.toggle('on', ['Toutes', 'En vente', 'Réservée', 'Vendue'][i] === f); }); dessiner(); } }, { Toutes: 'Toutes', 'En vente': 'En vente', 'Réservée': 'Réservées', Vendue: 'Vendues' }[f])); });
-    mettre(z, [h('h1', {}, 'Showroom'), puces, l]);
+    mettre(z, [rang(h('h1', {}, 'Showroom'), h('a', { class: 'lien', href: SITE_WEB, target: '_blank', rel: 'noopener' }, 'Voir le site')), puces, l]);
     function dessiner() {
       if (!pieces) return; vider(l); var x = pieces.filter(function (p) { return filtre === 'Toutes' || p.statut === filtre; });
       if (!x.length) mettre(l, doux('Aucune pièce ici.'));
       x.forEach(function (p) {
         var c = { 'En vente': 'ok', 'Réservée': 'vio', Vendue: 'rose' }[p.statut], pour = /\(pour (.+)\)/.exec(p.modifiePar || '');
         var act = p.statut === 'Vendue' ? null : [duo(btn('Vendre', function () { aller('vendre/' + p.id); }), p.statut === 'Réservée' ? btn('Remettre en vente', function () { reserver(p, false, this); }, 'clair') : btn('Réserver', function () { reserver(p, true, this); }, 'clair')), btn('Demander une remise', function () { aller('demander-remise/' + p.id); }, 'clair')];
-        l.appendChild(carte(h('div', { style: 'display:flex;gap:12px' }, photo(p), h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:4px' }, h('b', {}, p.nom), h('div', {}, tag(p.statut, c)), num(usd(p.prix)), p.prixUnite > 0 && doux('Une seule : ' + usd(p.prixUnite)), h('div', { class: 'g-doux' }, descr(p)))),
+        l.appendChild(carte(h('div', { style: 'display:flex;gap:12px' }, photo(p), h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:4px' }, h('b', {}, p.nom), h('div', {}, tag(p.statut, c)), num(usd(p.prix)), p.prixUnite > 0 && doux('Une seule : ' + usd(p.prixUnite)), h('div', { class: 'g-doux' }, descr(p)), /^\d{2}$/.test(p.id) && h('a', { class: 'lien', href: SITE_WEB + p.id + '/', target: '_blank', rel: 'noopener' }, 'Page de la pièce'))),
           p.statut === 'Réservée' && pour && doux('Pour ' + pour[1] + ', ' + quand(p.modifieLe).toLowerCase()), act));
       });
     }
