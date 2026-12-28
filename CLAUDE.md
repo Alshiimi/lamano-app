@@ -46,6 +46,11 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 28/12/2026 · **Site du showroom** : l'app y mène (« Voir le site », « Page de la pièce »). L'adresse est écrite UNE fois dans `gestion.js` (`SITE_WEB`) et trois fois dans `direction.html` : à changer
+  là le jour où il rejoint lamano.africa. Un guide ou une aide dans l'app est signé « Direction LaMano », jamais un nom de personne.
+- 28/12/2026 · **Passage à l'app unique sans rien réinstaller** : `index.html` devra renvoyer vers l'app unique (même domaine, donc la clé du téléphone suit). Ne jamais supprimer `index.html` ni changer
+  le domaine : l'icône déjà posée sur les téléphones des ouvriers l'ouvre. À essayer sur un Android et un iPhone d'abord.
+
 - 28/12/2026 · **App unique (décision d'Alan, plan section 4k)** : une seule app, chacun ses accès, sur téléphone. Aucun nouvel écran dans `direction.html`, `index.html` ou une
   nouvelle page : tout nouvel écran va dans `gestion.html`, qui devient l'app unique. Dans les anciennes pages, seulement des corrections. Garder les noms d'actions du serveur.
 
