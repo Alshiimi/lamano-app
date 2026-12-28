@@ -208,6 +208,8 @@
     });
   }
   function rafraichir() { if (/^#?(accueil|caisse|demandes|approuver)?$/.test(location.hash.split('/')[0]) && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) afficher(); }
+  // Écran « gardé sur ce téléphone » encore ouvert quand la saisie part : il se met à jour tout seul. clé → suite(réponse)
+  var QUANDPARTIE = {};
   var vidage = false, tours = 0;
   function viderFile(force) {
     // Certains téléphones disent encore « hors ligne » alors que le réseau est revenu : on essaie quand même un tour sur quatre.
@@ -217,7 +219,7 @@
       return l.reduce(function (s, x) {
         return s.then(function (stop) {
           if (stop) return true;
-          return partir(x).then(function (r) { toast(x.titre + ' : parti' + (r.numero ? ', bon ' + r.numero : '') + '.'); return false; }, function (e) {
+          return partir(x).then(function (r) { var suite = QUANDPARTIE[x.cle]; delete QUANDPARTIE[x.cle]; if (suite) suite(r); toast(x.titre + ' : parti' + (r.numero ? ', bon ' + r.numero : '') + '.'); return false; }, function (e) {
             if (e.reseau || e.passager) return true;
             x.erreur = e.message; return fileMettre(x).then(function () { toast('À revoir : ' + x.titre + '. ' + e.message); return false; });
           });
@@ -410,7 +412,7 @@
         // L'écran suivant s'affiche tout de suite, l'envoi continue derrière ; un refus ramène au formulaire, tel quel.
         var formulaire = [].slice.call(z.childNodes);
         fini({ encours: true }, dem, n, dev.v, bon.designation);
-        saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation).then(function (r) { oublier('mesdem', 'accueil'); charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); }, function (e) { if (v !== VUE) return; vider(z); formulaire.forEach(function (x) { z.appendChild(x); }); err.textContent = e.message; err.scrollIntoView({ block: 'center' }); });
+        saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation).then(function (r) { oublier('mesdem', 'accueil'); charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); if (r.gardee) QUANDPARTIE[k] = function (x) { fini(x, dem || x.enAttente, n, dev.v, bon.designation); }; }, function (e) { if (v !== VUE) return; vider(z); formulaire.forEach(function (x) { z.appendChild(x); }); err.textContent = e.message; err.scrollIntoView({ block: 'center' }); });
       }
       function fini(r, dem2, n, d, t) {
         if (v !== VUE) return; vider(z); if (r.encours) window.scrollTo(0, 0);
@@ -576,12 +578,14 @@
   function payer(bon, n, c) {
     var p = PAYES[c.numero] = { montant: n, etat: 'encours' }, montre = function () { return location.hash === '#commande/' + c.numero; };
     aller('commande/' + c.numero);
-    saisir('dirBonEnregistrer', [SITE, bon], [], 'Encaissement de ' + usd(n) + ', ' + c.libelle, function () { return true; }).then(function (r) {
+    var arrive = function (r) {
+      if (r.gardee) QUANDPARTIE[bon.cle] = arrive;
       p.etat = r.gardee ? 'gardee' : 'ok'; p.bon = r.numero; p.reste = r.reste; oublier('prep', 'accueil');
       var g = garde('commandes'), x = g && g.v.liste.filter(function (y) { return y.numero === c.numero; })[0];
       if (x && !r.gardee && r.totalPaye !== null && r.totalPaye !== undefined) { x.paye = r.totalPaye; x.reste = r.reste; x.vendue = true; x.avantDepart = Math.min(x.avantDepart === undefined ? r.reste : x.avantDepart, r.reste); garder('commandes', g.v); }
       if (montre()) afficher(); else toast('Encaissé : ' + usd(n) + (r.numero ? ', bon ' + r.numero : '') + '.');
-    }, function (e) { p.etat = 'non'; p.err = e.message; if (montre()) afficher(); else toast('Paiement non enregistré (' + c.numero + ') : ' + e.message); });
+    };
+    saisir('dirBonEnregistrer', [SITE, bon], [], 'Encaissement de ' + usd(n) + ', ' + c.libelle, function () { return true; }).then(arrive, function (e) { p.etat = 'non'; p.err = e.message; if (montre()) afficher(); else toast('Paiement non enregistré (' + c.numero + ') : ' + e.message); });
   }
   function cartePaye(numero) {
     var p = PAYES[numero]; if (!p) return null;
