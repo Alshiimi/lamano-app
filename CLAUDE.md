@@ -62,12 +62,24 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
   - Déconnexion seulement après deux refus « non reconnu » de suite (un refus passager a été vu le 28/12).
   - `details` : l'espace entre les champs se fait par `margin-top` (flex + gap ne marche plus dans Chrome récent).
 
+- 28/12/2026 · **App Gestion v8** (Alan : 15 s au retour du réseau et « j'ai dû rafraîchir » ; vitesse « mieux, pas encore le top ») :
+  - **Une saisie gardée montre toujours ce qui se passe** : `QUANDPARTIE` reçoit `{ encours: true }` au départ, `{ gardee: true }` si le réseau manque encore,
+    puis la réponse. Avant, l'écran disait « Partira toute seule » pendant tout l'envoi de la photo. Bouton « Envoyer maintenant » (`envoyerMaintenant`).
+  - **La mémoire du téléphone (IndexedDB) peut se couper** quand l'app passe en arrière-plan (réglages, mode avion) : `tx` la rouvre une fois, limite 4 s,
+    et `MEM` garde les saisies dans la page. `vidage` est une heure, pas un oui/non : un tour bloqué ne bloque plus la file. Reproduit en local en cassant
+    `IDBDatabase.transaction`.
+  - **Lectures groupées** : `charger(k)` réunit les demandes faites au même moment en un appel `dirLot`, et partage une lecture déjà en route. Après chaque
+    écriture (`ecrit()`), les listes gardées sont rafraîchies derrière. Une nouvelle liste passe par `SOURCES` + `charger`, jamais par `lecture` en direct.
+  - **Service worker** : fichiers `?v=` et polices servis depuis le téléphone, remplacés derrière ; la page, réseau d'abord (2,5 s). Donc **toujours changer le `?v=`**.
+  - **Mise à jour** : `gestion.html` est relu toutes les 5 à 10 min ; si son `gestion.js?v=` a augmenté, la page se recharge au prochain changement d'écran,
+    une seule fois par version.
+
 - 27/12/2026 · **App Gestion (`gestion.html`, `assets/gestion.js`, `assets/gestion.css`, `sw-gestion.js`)**, module C2.5 :
   - Parle directement au projet Gestion (pas de relais par le Pointage). Les écrans viennent des `droits` renvoyés par `gestionInit` : ne
     jamais écrire une règle de rôle qui n'existe pas aussi dans le script.
   - Changer `gestion.js` ou `gestion.css` : augmenter `?v=` dans `gestion.html`, pousser d'abord les fichiers `assets/`, attendre
     qu'ils soient servis, puis la page. `version.json` ne bouge pas (il suit `app.js`).
-  - Le service worker ne couvre que `gestion.html` (portée limitée) et passe toujours par le réseau d'abord. Ne jamais élargir sa
+  - Le service worker ne couvre que `gestion.html` (portée limitée). Ne jamais élargir sa
     portée aux autres pages : le bandeau de mise à jour ne marcherait plus.
   - Formulaire : `une(k, maj)` affiche tout de suite les données gardées sur le téléphone puis appelle `maj` avec la réponse fraîche. Toujours
     donner `maj` (listes de commandes, clients) ou `0` (attendre : prix et statut d'une pièce, remise). Sans ça, une vente faite sur un autre
