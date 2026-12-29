@@ -46,6 +46,9 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 29/12/2026 · **App Gestion v12, photo du papier** : écran `papier/<registre>/<N° du bon>` (`lienPapier`), liste `papiers`, bouton `btnPhoto` partout où un N° de bon vient d'être donné (c'est à ce moment
+  que le N° s'écrit sur le papier). Tout nouvel écran qui crée un bon met ce bouton. La photo passe par `saisir` : elle part aussi au retour du réseau.
+  Un écran qui dit « tout est fait » ne se fie jamais aux données gardées sur le téléphone (`vieux`) : il attend la réponse fraîche (la v11 affichait « Tout est là » à tort pendant quelques secondes).
 - 28/12/2026 · **Site du showroom** : l'app y mène (« Voir le site », « Page de la pièce »). L'adresse est écrite UNE fois dans `gestion.js` (`SITE_WEB`) et 5 fois dans `direction.html` (`grep showroom.lamano`) : à changer
   là le jour où il rejoint lamano.africa. Un guide ou une aide dans l'app est signé « Direction LaMano », jamais un nom de personne.
 - 28/12/2026 · **Passage à l'app unique sans rien réinstaller** : `index.html` devra renvoyer vers l'app unique (même domaine, donc la clé du téléphone suit). Ne jamais supprimer `index.html` ni changer
