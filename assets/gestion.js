@@ -291,7 +291,8 @@
       im.src = u;
     });
   }
-  function zoneDocs(max) {
+  // Jamais obligatoire, fortement conseillé (Alan, 29/12/2026).
+  function zoneDocs(max, aide) {
     var docs = [], z = h('div', { class: 'g-champ' }), l = h('div', { class: 'g-champ' }), err = erreurZone();
     function dessiner() {
       vider(l); docs.forEach(function (d, i) { l.appendChild(h('div', { class: 'g-doc' }, ic('doc', 26), h('span', {}, d.nom, h('br'), h('span', { class: 'g-doux' }, d.taille)), h('button', { type: 'button', 'aria-label': 'Retirer ' + d.nom, onclick: function () { docs.splice(i, 1); dessiner(); } }, ic('x', 20)))); });
@@ -314,11 +315,12 @@
     }
     function entree(a) { var i = h('input', Object.assign({ type: 'file', class: 'hidden' }, a)); i.addEventListener('change', function () { ajouter(i.files); i.value = ''; }); return i; }
     var cam = entree({ accept: 'image/*', capture: 'environment' }), fic = entree({ accept: 'application/pdf,image/*', multiple: true });
-    mettre(z, [h('div', { class: 'g-lib' }, 'Factures, proformas, photos'), l, duo(btn('Prendre une photo', function () { cam.click(); }, 'clair', 'photo'), btn('Choisir un fichier', function () { fic.click(); }, 'clair', 'doc')), cam, fic, doux('Jusqu’à ' + max + ' documents.'), err]);
+    mettre(z, [h('div', { class: 'g-lib' }, 'Photo du papier'), l, duo(btn('Prendre une photo', function () { cam.click(); }, 'clair', 'photo'), btn('Choisir un fichier', function () { fic.click(); }, 'clair', 'doc')), cam, fic, doux(aide || 'Facture, reçu, proforma ou bon signé. Pas obligatoire, mais fortement conseillé : tu peux aussi l’ajouter plus tard.'), err]);
     return { zone: z, docs: docs };
   }
-  function ouvrirDoc(id, n, nom, b) {
-    occupe(b, 'Ouverture…', lecture('dirJustificatifLire', [SITE, id, n])).then(function (r) {
+  function ouvrirDoc(id, n, nom, b) { voir(lecture('dirJustificatifLire', [SITE, id, n]), nom, b); }
+  function voir(p, nom, b) {
+    occupe(b, 'Ouverture…', p).then(function (r) {
       var bin = atob(r.data), t = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) t[i] = bin.charCodeAt(i);
       var u = URL.createObjectURL(new Blob([t], { type: r.type })), v = h('div', { class: 'g-voile', role: 'dialog', 'aria-label': nom });
       mettre(v, [/^image/.test(r.type) ? h('img', { src: u, alt: nom }) : lien('Ouvrir « ' + nom + ' »', u, ''), btn('Fermer', function () { v.remove(); URL.revokeObjectURL(u); }, 'clair')]);
@@ -396,6 +398,7 @@
       if (neuves.length) l.push(ligne([h('b', {}, neuves.length > 1 ? neuves.length + ' réponses' : 'Une réponse'), ' à tes demandes : ' + neuves[0].titre + (neuves.length > 1 ? '…' : '')], 'demandes'));
       compte.textContent = ouvertes.length ? ouvertes.length + ' sans réponse' : D.mesdem ? 'Aucune en attente' : '';
       (M.remises || []).filter(function (r) { return r.statut === 'Acceptée' && r.piece && !r.numero && r.recu.slice(0, 10) >= plusJours(-30); }).forEach(function (r) { l.push(ligne('Remise acceptée : ' + usd(r.accepte) + ', ' + r.nom, 'vendre/' + r.piece.replace('SHW-', ''))); });
+      if (a && a.papiers && a.papiers.length) l.push(ligne([h('b', {}, a.papiers.length + (a.papiers.length > 1 ? ' bons' : ' bon')), ' sans photo du papier'], a.papiers.length > 1 ? 'papiers' : lienPapier(a.papiers[0].registre, a.papiers[0].piece)));
       if (a && a.pretes) l.push(ligne(a.pretes > 1 ? a.pretes + ' commandes prêtes à partir' : '1 commande prête à partir', 'ventes/pretes'));
       if (a && a.controles && a.controles.length) l.push(h('div', { class: 'g-lig' }, h('span', {}, a.controles.length + (a.controles.length > 1 ? ' contrôles' : ' contrôle') + ' à corriger dans le fichier', h('div', { class: 'g-doux' }, a.controles.map(function (c) { return c.controle; }).join(' · ')))));
       vider(zf); mettre(zf, [h('h2', {}, decide ? 'À décider et à faire' : 'À faire'), l.length ? h('div', { class: 'g-liste' }, l) : doux(a || D.mesdem ? 'Rien pour le moment.' : 'Chargement…')]);
@@ -459,10 +462,11 @@
         fini({ encours: true }, dem, n, dev.v, bon.designation);
         saisir('dirBonEnregistrer', [SITE, bon], docs.docs, (dem ? 'Demande de ' : 'Dépense de ') + argent(n, dev.v) + ', ' + bon.designation).then(function (r) { oublier('mesdem', 'accueil'); charger('prep').catch(function () {}); fini(r, dem || r.enAttente, n, dev.v, bon.designation); if (r.gardee) QUANDPARTIE[k] = function (x) { if (!x.encours && !x.gardee) oublier('mesdem', 'accueil'); fini(x, dem || x.enAttente, n, dev.v, bon.designation); }; }, function (e) { if (v !== VUE) return; vider(z); formulaire.forEach(function (x) { z.appendChild(x); }); err.textContent = e.message; err.scrollIntoView({ block: 'center' }); });
       }
+      var zPhoto = docs.docs;
       function fini(r, dem2, n, d, t) {
         if (v !== VUE) return; vider(z); if (r.encours) window.scrollTo(0, 0);
         mettre(z, [h('h1', {}, r.encours ? (dem2 ? 'Demande en route' : 'Dépense notée') : r.gardee ? 'Gardé sur ce téléphone' : (r.enAttente ? 'Demande envoyée' : 'Dépense enregistrée')),
-          carte(rang(num(argent(n, d), 'grand'), tag(r.encours ? 'Envoi en cours…' : r.gardee ? 'Partira toute seule' : (r.enAttente ? 'Envoyée' : 'Enregistrée'), r.encours ? 'neutre' : r.gardee ? 'att' : (r.enAttente ? 'bleu' : 'ok'))), h('div', {}, t), r.encours && doux('Tu peux continuer : l’envoi se termine tout seul.'), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.note && r.numero && doux(r.note),
+          carte(rang(num(argent(n, d), 'grand'), tag(r.encours ? 'Envoi en cours…' : r.gardee ? 'Partira toute seule' : (r.enAttente ? 'Envoyée' : 'Enregistrée'), r.encours ? 'neutre' : r.gardee ? 'att' : (r.enAttente ? 'bleu' : 'ok'))), h('div', {}, t), r.encours && doux('Tu peux continuer : l’envoi se termine tout seul.'), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.note && r.numero && doux(r.note), r.numero && !r.enAttente && btnPhoto(r.registre || 'Caisse', r.numero, zPhoto),
             r.gardee ? [doux('Pas de réseau : la saisie part dès qu’il revient. Laisse l’app ouverte.'), btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair')] : (r.enAttente ? doux('On te prévient dès qu’une décision est prise. Ne paie rien avant.') : null)),
           duo(btn('Nouvelle saisie', function () { afficher(); }, 'clair', 'plus'), btn(dem2 ? 'Mes demandes' : 'Voir la caisse', function () { aller(dem2 ? 'demandes' : 'caisse'); }))]);
       }
@@ -482,7 +486,7 @@
       if (!d.length) mettre(l, doux('Aucune demande pour le moment.'));
       d.slice(0, 40).forEach(function (o) {
         var x = o.x, ok = /^(Approuvé|Acceptée)$/.test(x.statut), non = /^Refus/.test(x.statut), par = x.par && o.genre === 'paiement' ? x.par : x.decidePar, corps;
-        if (o.genre === 'paiement') { var change = ok && x.montantApprouve && Math.abs(x.montantApprouve - x.montant) > 0.5; corps = [rang(num(argent(ok ? x.montantApprouve || x.montant : x.montant, x.devise)), etat(x, ok, non)), h('div', {}, x.designation), change && doux('Tu avais demandé ' + argent(x.montant, x.devise) + '.'), ok && x.numero && h('div', { class: 'g-bon' }, 'N° du bon', num(x.numero, 'petit'))]; }
+        if (o.genre === 'paiement') { var change = ok && x.montantApprouve && Math.abs(x.montantApprouve - x.montant) > 0.5; corps = [rang(num(argent(ok ? x.montantApprouve || x.montant : x.montant, x.devise)), etat(x, ok, non)), h('div', {}, x.designation), change && doux('Tu avais demandé ' + argent(x.montant, x.devise) + '.'), ok && x.numero && h('div', { class: 'g-bon' }, 'N° du bon', num(x.numero, 'petit')), ok && (M.papiers || []).some(function (y) { return y.piece === x.numero; }) && btnPhoto('Caisse', x.numero)]; }
         else if (o.genre === 'remise') corps = [rang(h('b', {}, 'Remise : ' + x.nom), etat(x, ok, non)), h('div', {}, usd(x.prix) + ' → ' + usd(ok ? x.accepte : x.demande) + (x.client ? ' · ' + x.client : '')), ok && x.piece && !x.numero && btn('Vendre à ' + usd(x.accepte), function () { aller('vendre/' + x.piece.replace('SHW-', '')); }), ok && x.numero && peut('dirFicheOdoo') && btn('Fiche Odoo ' + x.numero, function () { aller('odoo/' + x.numero); }, 'clair')];
         else corps = [rang(h('b', {}, x.meuble), etat(x, ok, non)), h('div', { class: 'g-doux' }, descr(x)), ok && x.numero && h('div', { class: 'g-bon' }, 'Commande ' + x.numero, h('b', {}, x.statutCommande || '')), ok && x.numero && (x.aPayer > 0 ? rang('À payer (matières)', h('b', {}, usd(x.aPayer) + (x.paye > 0 ? ' · payé ' + usd(x.paye) : ''))) : doux('Le montant arrive quand les matières sont comptées.'))];
         l.appendChild(carte(corps, doux([{ paiement: 'Paiement', remise: 'Remise', matieres: 'Prix matières' }[o.genre], quand(x.recu), ok && par && (o.genre === 'paiement' ? 'approuvé par ' : 'acceptée par ') + par].filter(Boolean).join(' · ')),
@@ -559,7 +563,7 @@
 
   /* ================= 5 et 13. caisse ================= */
   ECRANS.caisse = { menu: ongletArgent, droit: 'dirCaisse', f: function (z, registre) {
-    var v = VUE, reg = registre === 'Banque' ? 'Banque' : 'Caisse', decide = peut('dirApprobations'), file = h('div', { class: 'g-pile' }), l = h('div', { class: 'g-pile' }, attente()), mois = '';
+    var v = VUE, reg = registre === 'Banque' ? 'Banque' : 'Caisse', decide = peut('dirApprobations'), file = h('div', { class: 'g-pile' }), l = h('div', { class: 'g-pile' }, attente()), mois = '', seules = false;
     mettre(z, [decide && retour('À approuver', 'approuver'), h('h1', {}, reg), !demandeToujours() && choix([['Caisse', 'Caisse'], ['Banque', 'Banque']], reg, function (x) { aller('caisse/' + x); }, 'Registre'), file, l]); carteFile(file);
     function lire(m) {
       var k = 'caisse_' + reg + '_' + m, c = garde(k); if (c) dessiner(c.v, c.t);
@@ -570,15 +574,61 @@
       mettre(l, h('div', { class: 'g-carte' }, h('div', {}, rang(vieux ? 'Solde à ' + heure(vieux) : (reg === 'Banque' ? 'En banque' : 'En caisse maintenant'), num(usd(r.soldeActuel), 'grand')), r.cdf && doux('et ' + fc(r.soldeActuelCdf)), vieux && navigator.onLine !== false ? doux('Mise à jour…') : null), duo(btn('Encaisser', function () { aller('encaisser'); }, 'clair', 'plus'), btn(demandeToujours() ? 'Demander' : 'Dépense', function () { aller('demander'); }, '', 'cash'))));
       var s = liste(r.moisDispo.map(function (m) { return { v: m, t: new Date(m + '-15').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) }; }), mois, undefined, function () { lire(s.value); }); s.setAttribute('aria-label', 'Mois');
       var T = r.totaux, bilan = T && !r.lignes.some(function (x) { return x.reservee; }) && carte(rang('Entrées du mois', num('+' + usd(T.entree), 'petit')), rang('Sorties du mois', num('−' + usd(T.sortie), 'petit')), (T.entreeCdf || T.sortieCdf) ? rang('Francs', h('span', {}, '+' + fc(T.entreeCdf) + ' / −' + fc(T.sortieCdf))) : null, r.tauxMoyen ? doux('Change moyen : ' + fc(r.tauxMoyen) + ' pour 1 $') : null);
-      mettre(l, [s, bilan, h('div', { class: 'g-liste' }, r.lignes.length ? r.lignes.map(function (x) {
+      var sans = r.lignes.filter(function (x) { return x.sansPhoto; }).length, vues = seules && sans ? r.lignes.filter(function (x) { return x.sansPhoto; }) : r.lignes;
+      var tri = sans ? choix([['', 'Tous les bons'], ['sans', 'Sans photo (' + sans + ')']], seules && sans ? 'sans' : '', function (x) { seules = x === 'sans'; dessiner(r, vieux); }, 'Bons affichés') : null;
+      mettre(l, [s, bilan, tri, r.lignes.length > 0 && doux('Touche un bon pour voir ou ajouter sa photo.'), h('div', { class: 'g-liste' }, vues.length ? vues.map(function (x) {
         if (x.reservee) return h('div', { class: 'g-lig gris' }, h('span', { class: 'g-rang' }, ic('lock', 20), h('span', {}, 'Opération réservée', h('div', { class: 'g-doux' }, quand(x.date) + ' · au responsable'))));
         var m = [x.entree && '+' + usd(x.entree), x.sortie && '−' + usd(x.sortie), x.entreeCdf && '+' + fc(x.entreeCdf), x.sortieCdf && '−' + fc(x.sortieCdf), x.stock && 'stock ' + usd(x.stock)].filter(Boolean).join(' · ');
-        return h('div', { class: 'g-lig' }, h('span', {}, x.designation || x.cat, h('div', { class: 'g-doux' }, [quand(x.date), x.piece, x.tiers].filter(Boolean).join(' · '))), h('span', { class: 'droite' }, h('b', { style: 'color:' + (x.entree || (x.entreeCdf && !x.sortie) ? '#0b6b50' : '#96190f') }, m), h('div', { class: 'g-doux' }, usd(x.solde))));
+        return h('button', { type: 'button', class: 'g-lig', onclick: function () { LIGNES[reg + '|' + x.piece] = x; aller(lienPapier(reg, x.piece)); } }, h('span', {}, x.designation || x.cat, h('div', { class: 'g-doux' }, [quand(x.date), x.piece, x.tiers].filter(Boolean).join(' · ')), (x.photos || []).length ? h('span', { class: 'g-pj' }, ic('photo', 16), x.photos.length > 1 ? x.photos.length + ' photos' : 'Photo') : x.sansPhoto && h('span', { class: 'g-pj manque' }, ic('photo', 16), 'Sans photo')), h('span', { class: 'droite' }, h('b', { style: 'color:' + (x.entree || (x.entreeCdf && !x.sortie) ? '#0b6b50' : '#96190f') }, m), h('div', { class: 'g-doux' }, usd(x.solde))));
       }) : h('div', { class: 'g-lig' }, 'Rien ce mois-ci.')),
         reg === 'Caisse' && peut('dirComptage') && btn('Compter la caisse', function () { aller('compter'); }, 'clair', 'calc'),
         peut('dirBonAnnuler') ? lien('Change, dépôt, annuler ou corriger un bon', 'direction.html?site=' + SITE + '#argent/caisse') : doux('Annuler ou corriger un bon : demande à ton responsable.')]);
     }
     lire('');
+  } };
+
+  /* ================= photo du papier d'un bon (Alan, 29/12/2026) ================= */
+  var LIGNES = {}, ENVOYEES = {}; // ligne touchée dans la caisse ; photos en route : 'Caisse|B.S. 27-004' → { n, etat }
+  function lienPapier(registre, piece) { return 'papier/' + registre + '/' + encodeURIComponent(piece); }
+  // Le N° vient d'être donné : c'est le moment de l'écrire sur le papier et de le prendre en photo.
+  function btnPhoto(registre, piece, deja) { return btn(deja && deja.length ? 'Ajouter une autre photo' : 'Ajouter la photo du papier', function () { aller(lienPapier(registre, piece)); }, 'clair', 'photo'); }
+  ECRANS.papiers = { menu: 'accueil', droit: 'dirPapierAjouter', f: function (z) {
+    var l = h('div', { class: 'g-pile' }, attente()); mettre(z, [h('h1', {}, 'Bons sans photo'), doux('Le papier dans le classeur, la photo dans l’app.'), l]);
+    suivre('accueil', function (a) {
+      var p = a.papiers || []; vider(l);
+      mettre(l, p.length ? h('div', { class: 'g-liste' }, p.map(function (x) { return h('button', { type: 'button', class: 'g-lig', onclick: function () { aller(lienPapier(x.registre, x.piece)); } }, h('span', {}, x.designation, h('div', { class: 'g-doux' }, [quand(x.date), x.piece, argent(x.montant, x.devise)].join(' · '))), ic('photo', 22)); })) : info('Tout est là', 'Chaque bon a sa photo.', 'ok'));
+    });
+  } };
+  ECRANS.papier = { menu: function () { return peut('dirCaisse') ? ongletArgent() : 'accueil'; }, droit: 'dirPapierAjouter', f: function (z, registre, piece) {
+    var v = VUE, reg = registre === 'Banque' ? 'Banque' : 'Caisse', id = reg + '|' + piece, tete = h('div', { class: 'g-pile' }), corps = h('div', { class: 'g-pile' });
+    mettre(z, [peut('dirCaisse') ? retour(reg, 'caisse/' + reg) : retour('Accueil', 'accueil'), h('h1', {}, 'Bon ' + piece), tete, corps]);
+    function mien() { var a = garde('accueil'), x = a && (a.v.papiers || []).filter(function (y) { return y.piece === piece && y.registre === reg; })[0]; return x && { designation: x.designation, date: x.date, montant: argent(x.montant, x.devise), photos: [] }; }
+    function deLigne(x) { return { designation: x.designation || x.cat, cat: x.cat, date: x.date, tiers: x.tiers, projet: x.projet, photos: x.photos || [], montant: [x.entree && '+' + usd(x.entree), x.sortie && '−' + usd(x.sortie), x.entreeCdf && '+' + fc(x.entreeCdf), x.sortieCdf && '−' + fc(x.sortieCdf), x.stock && 'stock ' + usd(x.stock)].filter(Boolean).join(' · ') }; }
+    function detail(x) {
+      vider(tete); if (!x) return;
+      mettre(tete, carte(rang(h('b', {}, x.designation), num(x.montant, 'petit')), doux([quand(x.date), x.cat, x.tiers, x.projet].filter(Boolean).join(' · '))));
+      if (x.photos.length) mettre(tete, h('div', { class: 'g-champ' }, h('div', { class: 'g-lib' }, x.photos.length > 1 ? 'Photos' : 'Photo'), x.photos.map(function (nom, i) { var b = h('button', { type: 'button', class: 'g-doc' }, ic('photo', 24), h('span', {}, nom, h('br'), h('span', { class: 'g-doux' }, 'Touche pour ouvrir'))); b.addEventListener('click', function () { voir(lecture('dirPapierLire', [SITE, reg, piece, i]), nom, b); }); return b; })));
+    }
+    function dessiner(x) {
+      vider(corps); var e = ENVOYEES[id], docs = zoneDocs(10 - Math.min(9, (x ? x.photos.length : 0)), 'Écris d’abord le numéro ' + piece + ' sur le papier. Prends toute la feuille, bien à plat, avec de la lumière.'), err = erreurZone();
+      if (e) mettre(corps, [info({ encours: 'La photo part…', ok: 'Photo ajoutée', gardee: 'Photo gardée sur ce téléphone', non: 'Photo pas ajoutée' }[e.etat], { encours: 'Tu peux continuer : l’envoi se termine tout seul.', ok: 'Range maintenant le papier dans le classeur.', gardee: 'Pas de réseau : elle part dès qu’il revient. Laisse l’app ouverte.', non: e.err }[e.etat], { encours: 'neutre', ok: 'ok', gardee: 'att', non: 'non' }[e.etat]), e.etat === 'gardee' && btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair')]);
+      if (e && e.etat !== 'non') { mettre(corps, duo(btn('Autre photo', function () { delete ENVOYEES[id]; afficher(); }, 'clair', 'plus'), btn(peut('dirCaisse') ? 'Voir la caisse' : 'Accueil', function () { aller(peut('dirCaisse') ? 'caisse/' + reg : 'accueil'); }))); return; }
+      mettre(corps, [docs.zone, err, btn('Enregistrer la photo', function () {
+        if (!docs.docs.length) { err.textContent = 'Prends d’abord la photo.'; return; }
+        var k = cle(), s = { n: docs.docs.length, etat: 'encours' }; ENVOYEES[id] = s;
+        var montre = function () { return location.hash === '#' + lienPapier(reg, piece); };
+        var arrive = function (r) {
+          s.etat = r.encours ? 'encours' : r.gardee ? 'gardee' : 'ok'; if (r.gardee) QUANDPARTIE[k] = arrive;
+          if (s.etat === 'ok') { delete LIGNES[id]; oublier('mesdem', 'prep'); var a = garde('accueil'); if (a && a.v.papiers) { a.v.papiers = a.v.papiers.filter(function (y) { return !(y.piece === piece && y.registre === reg); }); garder('accueil', a.v); } }
+          if (montre()) afficher();
+        };
+        saisir('dirPapierAjouter', [SITE, { cle: k, registre: reg, piece: piece }], docs.docs, 'Photo du bon ' + piece, function () { return true; }).then(arrive, function (er) { s.etat = 'non'; s.err = er.message; if (montre()) afficher(); else toast('Photo pas ajoutée (' + piece + ') : ' + er.message); });
+        afficher();
+      }, 'haut', 'check')]);
+    }
+    var x = LIGNES[id] ? deLigne(LIGNES[id]) : mien(); detail(x); dessiner(x);
+    // Les photos déjà jointes se lisent dans la caisse ; la photo en train d'être prise n'est jamais effacée.
+    if (!LIGNES[id] && peut('dirCaisse')) lecture('dirCaisse', [SITE, reg, x ? String(x.date).slice(0, 7) : '']).then(function (r) { if (v !== VUE) return; var y = r.lignes.filter(function (k) { return k.piece === piece; })[0]; if (y) { LIGNES[id] = y; detail(deLigne(y)); } }, function () {});
   } };
 
   ECRANS.compter = { menu: ongletArgent, droit: 'dirComptage', f: function (z) {
@@ -599,21 +649,21 @@
     var enListe = function (P) { return P.commandes.map(function (c) { return { v: c.numero, t: c.libelle + (c.reste !== null ? ' · reste ' + usd(c.reste) : '') }; }); };
     une('prep', function (P) { if (frais) frais(P); }).then(function (P) {
       if (v !== VUE) return; z.lastChild.remove();
-      var k = cle(), err = erreurZone(), eq = h('div'), sel = liste(enListe(P), numero || '', 'Choisir la commande…', maj), mt = montant('', maj), papier = texte({ placeholder: P.prochains.BE }), date = h('input', { type: 'date', value: auj(), max: plusJours(1) });
+      var k = cle(), err = erreurZone(), eq = h('div'), docs = zoneDocs(P.maxDocuments || 10, 'Reçu signé ou preuve de paiement. Pas obligatoire, mais fortement conseillé : tu peux aussi l’ajouter quand le numéro est écrit dessus.'), sel = liste(enListe(P), numero || '', 'Choisir la commande…', maj), mt = montant('', maj), papier = texte({ placeholder: P.prochains.BE }), date = h('input', { type: 'date', value: auj(), max: plusJours(1) });
       function cmd() { return P.commandes.filter(function (c) { return c.numero === sel.value; })[0]; }
       function maj() { var c = cmd(), n = nb(mt.value); vider(eq); if (c && c.reste !== null) eq.appendChild(carte(rang('Reste à payer', num(usd(c.reste), 'petit')), n > 0 && rang(h('b', {}, 'Il restera'), num(usd(c.reste - n)), 'g-trait'), n > c.reste + 0.5 && h('div', { class: 'g-err' }, 'C’est plus que ce que le client doit.'))); }
       var b = btn('Encaisser', function () {
         var c = cmd(), n = nb(mt.value); err.textContent = '';
         if (!c) { err.textContent = 'Choisis la commande.'; return; } if (!(n >= 1)) { err.textContent = 'Écris le montant reçu.'; return; }
         var solde = c.reste !== null && n >= c.reste - 0.5, bon = { cle: k, registre: 'Caisse', sens: 'Entrée', date: date.value || auj(), categorie: 'Paiement client', montant: String(n), devise: 'USD', commande: c.numero, tiers: c.client, designation: (solde ? 'Solde ' : 'Acompte ') + c.numero, court: true, piece: papier.value.trim() };
-        if (peut('dirCommandes')) return payer(bon, n, c);
-        occupe(b, 'Envoi…', saisir('dirBonEnregistrer', [SITE, bon], [], 'Encaissement de ' + usd(n) + ', ' + c.libelle)).then(function (r) {
+        if (peut('dirCommandes')) return payer(bon, n, c, docs.docs);
+        occupe(b, 'Envoi…', saisir('dirBonEnregistrer', [SITE, bon], docs.docs, 'Encaissement de ' + usd(n) + ', ' + c.libelle)).then(function (r) {
           charger('prep').catch(function () {}); if (v !== VUE) return; vider(z); window.scrollTo(0, 0);
-          mettre(z, [h('h1', {}, r.gardee ? 'Gardé sur ce téléphone' : 'Paiement encaissé'), carte(rang(num(usd(n), 'grand'), tag(r.gardee ? 'Partira tout seul' : 'Encaissé', r.gardee ? 'att' : 'ok')), h('div', {}, c.libelle), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.reste !== null && r.reste !== undefined && rang('Reste à payer', num(usd(r.reste), 'petit')), r.gardee && doux('Le numéro du bon arrive au retour du réseau.')),
+          mettre(z, [h('h1', {}, r.gardee ? 'Gardé sur ce téléphone' : 'Paiement encaissé'), carte(rang(num(usd(n), 'grand'), tag(r.gardee ? 'Partira tout seul' : 'Encaissé', r.gardee ? 'att' : 'ok')), h('div', {}, c.libelle), r.numero && h('div', { class: 'g-bon' }, 'N° à écrire sur le bon papier', num(r.numero, 'petit')), r.numero && btnPhoto('Caisse', r.numero, docs.docs), r.reste !== null && r.reste !== undefined && rang('Reste à payer', num(usd(r.reste), 'petit')), r.gardee && doux('Le numéro du bon arrive au retour du réseau.')),
             duo(btn('Autre client', function () { aller('encaisser'); }, 'clair', 'plus'), btn('Accueil', function () { aller('accueil'); }))]);
         }, function (e) { err.textContent = e.message; });
       }, 'vert haut', 'check');
-      mettre(z, [champ('Commande', sel), champ('Montant reçu ($)', mt, P.tauxMoyen ? 'S’il paie en francs, convertis d’abord : 1 $ = ' + milliers(P.tauxMoyen) + ' FC à la caisse.' : ''), eq,
+      mettre(z, [champ('Commande', sel), champ('Montant reçu ($)', mt, P.tauxMoyen ? 'S’il paie en francs, convertis d’abord : 1 $ = ' + milliers(P.tauxMoyen) + ' FC à la caisse.' : ''), eq, docs.zone,
         h('details', { class: 'g-plus' }, h('summary', {}, 'Autres précisions'), champ('Date', date), champ('N° du bon papier', papier, 'Vide : l’app donne le numéro suivant.')), err, b]);
       maj(); frais = function (N) { P = N; remplir(sel, enListe(N), sel.value || numero); maj(); };
     }, function (e) { if (v === VUE) { z.lastChild.remove(); mettre(z, carte(e.message, btn('Réessayer', afficher, 'clair'))); } });
@@ -621,8 +671,8 @@
 
   // Encaissé → la commande du client, tout de suite, avec le paiement en haut (Alan, 28/12) ; l'envoi continue derrière.
   var PAYES = {}; // N° de commande → { montant, etat, bon, reste, err }
-  function payer(bon, n, c) {
-    var p = PAYES[c.numero] = { montant: n, etat: 'encours' }, montre = function () { return location.hash === '#commande/' + c.numero; };
+  function payer(bon, n, c, docs) {
+    var p = PAYES[c.numero] = { montant: n, etat: 'encours', docs: docs }, montre = function () { return location.hash === '#commande/' + c.numero; };
     aller('commande/' + c.numero);
     var arrive = function (r) {
       if (r.gardee) QUANDPARTIE[bon.cle] = arrive;
@@ -632,12 +682,12 @@
       if (x && !r.gardee && r.totalPaye !== null && r.totalPaye !== undefined) { x.paye = r.totalPaye; x.reste = r.reste; x.vendue = true; x.avantDepart = Math.min(x.avantDepart === undefined ? r.reste : x.avantDepart, r.reste); garder('commandes', g.v); }
       if (montre()) afficher(); else toast('Encaissé : ' + usd(n) + (r.numero ? ', bon ' + r.numero : '') + '.');
     };
-    saisir('dirBonEnregistrer', [SITE, bon], [], 'Encaissement de ' + usd(n) + ', ' + c.libelle, function () { return true; }).then(arrive, function (e) { p.etat = 'non'; p.err = e.message; if (montre()) afficher(); else toast('Paiement non enregistré (' + c.numero + ') : ' + e.message); });
+    saisir('dirBonEnregistrer', [SITE, bon], docs, 'Encaissement de ' + usd(n) + ', ' + c.libelle, function () { return true; }).then(arrive, function (e) { p.etat = 'non'; p.err = e.message; if (montre()) afficher(); else toast('Paiement non enregistré (' + c.numero + ') : ' + e.message); });
   }
   function cartePaye(numero) {
     var p = PAYES[numero]; if (!p) return null;
     return carte(rang(h('span', {}, 'Paiement de ', h('b', {}, usd(p.montant))), tag({ encours: 'Envoi en cours…', ok: 'Encaissé', gardee: 'Partira tout seul', non: 'Pas enregistré' }[p.etat], { encours: 'neutre', ok: 'ok', gardee: 'att', non: 'non' }[p.etat])),
-      p.bon && h('div', { class: 'g-bon' }, 'N° du bon', num(p.bon, 'petit')), p.err && h('div', { class: 'g-err' }, p.err), p.etat === 'gardee' && btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair'), p.etat === 'non' && btn('Recommencer', function () { delete PAYES[numero]; aller('encaisser/' + numero); }, 'clair'));
+      p.bon && h('div', { class: 'g-bon' }, 'N° du bon', num(p.bon, 'petit')), p.bon && btnPhoto('Caisse', p.bon, p.docs), p.err && h('div', { class: 'g-err' }, p.err), p.etat === 'gardee' && btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair'), p.etat === 'non' && btn('Recommencer', function () { delete PAYES[numero]; aller('encaisser/' + numero); }, 'clair'));
   }
 
   /* ================= 6. showroom ================= */
@@ -791,7 +841,7 @@
       }));
       var rattrape = r && r.paiementErreur && r.paye === 0 ? carte(h('b', {}, 'Le paiement n’est pas noté'), h('div', {}, r.paiementErreur), btn('Encaisser maintenant', function () { aller('encaisser/' + r.numero); }, 'vert')) : null;
       mettre(z, [r ? h('h1', {}, DERNIERE.titre) : [retour('Commande ' + f.origine, 'commande/' + f.origine), h('h1', {}, 'Proforma ' + f.origine)], rattrape,
-        r && carte(rang('Commande', num(r.numero)), r.bon && rang('Bon d’entrée', num(r.bon)), r.reste !== undefined && rang('Reste à payer', num(usd(r.reste))), r.depart && rang('Départ', h('b', {}, r.depart))),
+        r && carte(rang('Commande', num(r.numero)), r.bon && rang('Bon d’entrée', num(r.bon)), r.bon && btnPhoto('Caisse', r.bon), r.reste !== undefined && rang('Reste à payer', num(usd(r.reste))), r.depart && rang('Départ', h('b', {}, r.depart))),
         rang(h('h2', {}, 'À copier dans Odoo'), compte), l, lien('Ouvrir une proforma Odoo', ODOO, ''), doux('Les cases copiées changent de couleur : rien n’est oublié. La fiche reste dans la commande.'), r && btn('Voir la commande du client', function () { aller('commande/' + f.origine); }, 'clair')]);
       maj();
     }

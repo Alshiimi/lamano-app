@@ -46,6 +46,7 @@ body.ge input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; pa
 .g-liste { background: var(--papier); border: 1px solid var(--trait); border-radius: 14px; overflow: hidden; }
 .g-liste > * + * { border-top: 1px solid var(--trait); }
 .g-lig { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border: 0; background: none; text-align: left; font: 400 16px/1.4 var(--sans); color: var(--nuit); }
+.g-pj { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 14px; color: var(--bois-fonce); } .g-pj.manque { color: #8a4b06; font-weight: 700; }
 button.g-lig { cursor: pointer; } button.g-lig:hover { background: #fdfbf7; }
 .g-lig > :first-child { min-width: 0; overflow-wrap: anywhere; } .g-lig .droite { text-align: right; flex: none; }
 .g-lig.gris { background: #f5efe5; color: #5b5247; }
