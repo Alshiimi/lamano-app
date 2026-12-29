@@ -46,6 +46,9 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 29/12/2026 · **App Gestion v13, notification dans l'app** : `pastille()` (chiffre rouge sur « Accueil », bons de la personne sans photo) se redessine à chaque `garder('accueil', …)` ; `rappelPhotos()`
+  (message en haut, une fois par jour et par personne, bons d'avant aujourd'hui) seulement après une réponse fraîche, et jamais par-dessus un formulaire (liste d'écrans dans la fonction). Une autre notification
+  passe par ces deux fonctions, pas par un nouveau bandeau. L'app fermée ne sonne pas : c'est Telegram qui prévient. Un changement ici = refaire la page 5 du guide de la caisse.
 - 29/12/2026 · **App Gestion v12, photo du papier** : écran `papier/<registre>/<N° du bon>` (`lienPapier`), liste `papiers`, bouton `btnPhoto` partout où un N° de bon vient d'être donné (c'est à ce moment
   que le N° s'écrit sur le papier). Tout nouvel écran qui crée un bon met ce bouton. La photo passe par `saisir` : elle part aussi au retour du réseau.
   Un écran qui dit « tout est fait » ne se fie jamais aux données gardées sur le téléphone (`vieux`) : il attend la réponse fraîche (la v11 affichait « Tout est là » à tort pendant quelques secondes).
