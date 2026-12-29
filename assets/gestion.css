@@ -82,3 +82,6 @@ details.g-plus[open] > * + * { margin-top: 14px; }
 .g-tel { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 8px; }
 body.ge .g-tel select { padding-left: 10px; }
 .g-liste > .g-lig + .g-lig { border-top: 1px solid var(--trait); }
+.g-notif { position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top)); z-index: 30; width: calc(100% - 24px); max-width: 496px; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--papier); border: 1px solid var(--trait); border-left: 6px solid var(--bois-fonce); border-radius: 14px; box-shadow: 0 8px 28px rgba(40,28,16,.22); }
+.g-notif .g-svg { color: var(--bois-fonce); }
+body.ge .espaces .pastille { font-size: 12px; min-width: 20px; padding: 1px 5px; line-height: 18px; text-align: center; }

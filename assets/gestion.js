@@ -144,7 +144,7 @@
   /* Données gardées sur le téléphone : l'écran s'affiche tout de suite, la réponse fraîche suit. */
   function kc(k) { return 'lamano_g1_' + LM.lire(CLE).slice(-8) + '_' + SITE + '_' + ESSAI + '_' + k; }
   function garde(k) { try { return JSON.parse(localStorage.getItem(kc(k)) || 'null'); } catch (e) { return null; } }
-  function garder(k, v) { try { localStorage.setItem(kc(k), JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
+  function garder(k, v) { try { localStorage.setItem(kc(k), JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} if (k === 'accueil') pastille(); }
   var SOURCES = { accueil: ['dirAccueilGestion'], prep: ['dirBonPrep'], approuver: ['dirApprobations'], remises: ['dirRemises'], commandes: ['dirCommandes'], catalogue: ['dirCatalogue'], chiffrage: ['dirChiffragePrep'], mesdem: ['dirMesDemandes'], acces: ['dirMatieresAcces'] };
   function oublier() { [].forEach.call(arguments, function (k) { delete ENVOL[k]; try { localStorage.removeItem(kc(k)); } catch (e) {} }); }
   // Lectures demandées au même moment = un seul appel (dirLot). Une lecture déjà en route est partagée, sauf si une écriture est passée entre-temps.
@@ -153,7 +153,7 @@
     var e = ENVOL[k]; if (e && e.apres === ECRITURE) return e.p;
     e = ENVOL[k] = { apres: ECRITURE, qui: ESSAI, site: SITE };
     e.p = new Promise(function (ok, ko) { LOT.push({ k: k, ok: ok, ko: ko }); if (LOT.length === 1) setTimeout(partirLot, 25); }).then(function (r) {
-      if (ENVOL[k] === e) delete ENVOL[k]; if (e.qui === ESSAI && e.site === SITE && e.apres === ECRITURE) garder(k, r); return r;
+      if (ENVOL[k] === e) delete ENVOL[k]; if (e.qui === ESSAI && e.site === SITE && e.apres === ECRITURE) { garder(k, r); if (k === 'accueil') rappelPhotos(); } return r;
     }, function (x) { if (ENVOL[k] === e) delete ENVOL[k]; throw x; });
     return e.p;
   }
@@ -339,7 +339,25 @@
     if (!peut('dirApprobations') && peut('dirMesDemandes') && (peut('dirBonEnregistrer') || peut('dirMatieresDemander'))) l.push(['doc', 'Demandes', 'demandes']);
     var n = vider($('nav')); n.classList.remove('hidden');
     l.forEach(function (x) { n.appendChild(h('button', { type: 'button', class: x[2] === actif ? 'on' : '', 'aria-current': x[2] === actif ? 'page' : null, onclick: function () { if (/html/.test(x[2])) location.href = x[2]; else aller(x[2]); } }, ic(x[0], 24), x[1])); });
+    pastille();
   }
+  /* Notification dans l'app (Alan, 29/12/2026) : chiffre rouge sur « Accueil », visible de tous les écrans, tant qu'un bon de la personne n'a pas sa photo ;
+     et un message en haut de l'écran, une fois par jour, pour les bons d'avant aujourd'hui. Jamais par-dessus un formulaire. */
+  function sansPhoto() { var a = U && garde('accueil'); return ((a && a.v && a.v.papiers) || []).filter(function (x) { var e = ENVOYEES[x.registre + '|' + x.piece]; return !e || e.etat === 'non'; }); }
+  function pastille() {
+    var b = $('nav').firstChild, n = sansPhoto().length; if (!b) return; var p = b.querySelector('.pastille'); if (p) p.remove();
+    if (n) b.appendChild(h('span', { class: 'pastille', 'aria-label': n > 1 ? n + ' bons sans photo' : '1 bon sans photo' }, String(n)));
+  }
+  function rappelPhotos() {
+    var auj = plusJours(0), l = sansPhoto().filter(function (x) { return x.date < auj; }), k = kc('rappel');
+    if (!l.length || !/^#?(accueil|caisse|ventes|showroom|approuver|demandes)?$/.test(location.hash.split('/')[0]) || LM.lire(k) === auj || document.querySelector('.g-notif')) return;
+    LM.garder(k, auj);
+    var n = h('div', { class: 'g-notif', role: 'status' }, h('div', { class: 'g-rang' }, ic('photo', 26), h('div', { style: 'flex:1' }, h('b', {}, l.length > 1 ? l.length + ' bons attendent leur photo' : 'Un bon attend sa photo'), doux(l.slice(0, 3).map(function (x) { return x.piece; }).join(', ') + (l.length > 3 ? '…' : '')))),
+      duo(btn('Plus tard', function () { n.remove(); }, 'clair'), btn('Ajouter', function () { n.remove(); aller(l.length > 1 ? 'papiers' : lienPapier(l[0].registre, l[0].piece)); })));
+    document.body.appendChild(n);
+  }
+  // L'app revient au premier plan : le chiffre se met à jour si les données ont plus de 10 min.
+  document.addEventListener('visibilitychange', function () { if (document.hidden || !U || !peut('dirAccueilGestion') || navigator.onLine === false) return; var c = garde('accueil'); if (!c || Date.now() - c.t > 10 * 60000) charger('accueil').catch(function () {}); });
   var ECRANS = {};
   // Nouvelle version de l'app en ligne : la page se recharge toute seule au prochain changement d'écran, jamais pendant une saisie.
   var MAVERSION = Number((/gestion\.js\?v=(\d+)/.exec((document.currentScript || {}).src || '') || [])[1] || 0), NOUVELLE = 0, vuVersion = Date.now();
@@ -359,6 +377,7 @@
     var p = location.hash.slice(1).split('/').map(decodeURIComponent), nom = ECRANS[p[0]] ? p[0] : 'accueil', e = ECRANS[nom];
     if (e.droit && !peut(e.droit)) { nom = 'accueil'; e = ECRANS.accueil; }
     if (recharger(nom)) return;
+    var nt = document.querySelector('.g-notif'); if (nt && nom !== 'accueil') nt.remove();
     VUE++; bande(); menu(typeof e.menu === 'function' ? e.menu() : e.menu); window.scrollTo(0, 0);
     e.f(vider($('vue')), p[1], p[2]);
   }
@@ -418,7 +437,7 @@
   } };
   // Les listes des autres écrans sont préparées en arrière-plan : ils s'ouvrent ensuite tout de suite.
   function prechauffer(v) {
-    var l = [['prep', 'dirBonPrep'], ['commandes', 'dirCommandes'], ['catalogue', 'dirCatalogue'], ['chiffrage', 'dirChiffragePrep']].filter(function (x) { var c = garde(x[0]); return peut(x[1]) && (!c || c.t < ECRITURE || Date.now() - c.t > 5 * 60000); });
+    var l = [['accueil', 'dirAccueilGestion'], ['prep', 'dirBonPrep'], ['commandes', 'dirCommandes'], ['catalogue', 'dirCatalogue'], ['chiffrage', 'dirChiffragePrep']].filter(function (x) { var c = garde(x[0]); return peut(x[1]) && (!c || c.t < ECRITURE || Date.now() - c.t > 5 * 60000); });
     setTimeout(function () { if ((v && v !== VUE) || !l.length || navigator.onLine === false || !U) return; l.forEach(function (x) { charger(x[0]).catch(function () {}); }); }, v ? 1200 : 0);
   }
   // Paiements, remises et prix matières : une seule liste, la plus récente d'abord.
