@@ -292,7 +292,7 @@
     });
   }
   // Jamais obligatoire, fortement conseillé (Alan, 29/12/2026).
-  function zoneDocs(max, aide) {
+  function zoneDocs(max, aide, titre) {
     var docs = [], z = h('div', { class: 'g-champ' }), l = h('div', { class: 'g-champ' }), err = erreurZone();
     function dessiner() {
       vider(l); docs.forEach(function (d, i) { l.appendChild(h('div', { class: 'g-doc' }, ic('doc', 26), h('span', {}, d.nom, h('br'), h('span', { class: 'g-doux' }, d.taille)), h('button', { type: 'button', 'aria-label': 'Retirer ' + d.nom, onclick: function () { docs.splice(i, 1); dessiner(); } }, ic('x', 20)))); });
@@ -315,7 +315,7 @@
     }
     function entree(a) { var i = h('input', Object.assign({ type: 'file', class: 'hidden' }, a)); i.addEventListener('change', function () { ajouter(i.files); i.value = ''; }); return i; }
     var cam = entree({ accept: 'image/*', capture: 'environment' }), fic = entree({ accept: 'application/pdf,image/*', multiple: true });
-    mettre(z, [h('div', { class: 'g-lib' }, 'Photo du papier'), l, duo(btn('Prendre une photo', function () { cam.click(); }, 'clair', 'photo'), btn('Choisir un fichier', function () { fic.click(); }, 'clair', 'doc')), cam, fic, doux(aide || 'Facture, reçu, proforma ou bon signé. Pas obligatoire, mais fortement conseillé : tu peux aussi l’ajouter plus tard.'), err]);
+    mettre(z, [h('div', { class: 'g-lib' }, titre || 'Photo du papier'), l, duo(btn('Prendre une photo', function () { cam.click(); }, 'clair', 'photo'), btn('Choisir un fichier', function () { fic.click(); }, 'clair', 'doc')), cam, fic, doux(aide || 'Facture, reçu, proforma ou bon signé. Pas obligatoire, mais fortement conseillé : tu peux aussi l’ajouter plus tard.'), err]);
     return { zone: z, docs: docs };
   }
   function ouvrirDoc(id, n, nom, b) { voir(lecture('dirJustificatifLire', [SITE, id, n]), nom, b); }
@@ -594,8 +594,8 @@
   function btnPhoto(registre, piece, deja) { return btn(deja && deja.length ? 'Ajouter une autre photo' : 'Ajouter la photo du papier', function () { aller(lienPapier(registre, piece)); }, 'clair', 'photo'); }
   ECRANS.papiers = { menu: 'accueil', droit: 'dirPapierAjouter', f: function (z) {
     var l = h('div', { class: 'g-pile' }, attente()); mettre(z, [h('h1', {}, 'Bons sans photo'), doux('Le papier dans le classeur, la photo dans l’app.'), l]);
-    suivre('accueil', function (a) {
-      var p = a.papiers || []; vider(l);
+    suivre('accueil', function (a, vieux) {
+      var p = a.papiers || []; vider(l); if (vieux && !p.length) return mettre(l, attente());
       mettre(l, p.length ? h('div', { class: 'g-liste' }, p.map(function (x) { return h('button', { type: 'button', class: 'g-lig', onclick: function () { aller(lienPapier(x.registre, x.piece)); } }, h('span', {}, x.designation, h('div', { class: 'g-doux' }, [quand(x.date), x.piece, argent(x.montant, x.devise)].join(' · '))), ic('photo', 22)); })) : info('Tout est là', 'Chaque bon a sa photo.', 'ok'));
     });
   } };
@@ -610,7 +610,7 @@
       if (x.photos.length) mettre(tete, h('div', { class: 'g-champ' }, h('div', { class: 'g-lib' }, x.photos.length > 1 ? 'Photos' : 'Photo'), x.photos.map(function (nom, i) { var b = h('button', { type: 'button', class: 'g-doc' }, ic('photo', 24), h('span', {}, nom, h('br'), h('span', { class: 'g-doux' }, 'Touche pour ouvrir'))); b.addEventListener('click', function () { voir(lecture('dirPapierLire', [SITE, reg, piece, i]), nom, b); }); return b; })));
     }
     function dessiner(x) {
-      vider(corps); var e = ENVOYEES[id], docs = zoneDocs(10 - Math.min(9, (x ? x.photos.length : 0)), 'Écris d’abord le numéro ' + piece + ' sur le papier. Prends toute la feuille, bien à plat, avec de la lumière.'), err = erreurZone();
+      vider(corps); var e = ENVOYEES[id], docs = zoneDocs(10 - Math.min(9, (x ? x.photos.length : 0)), 'Écris d’abord le numéro ' + piece + ' sur le papier. Prends toute la feuille, bien à plat, avec de la lumière.', x && x.photos.length ? 'Ajouter une autre photo' : ''), err = erreurZone();
       if (e) mettre(corps, [info({ encours: 'La photo part…', ok: 'Photo ajoutée', gardee: 'Photo gardée sur ce téléphone', non: 'Photo pas ajoutée' }[e.etat], { encours: 'Tu peux continuer : l’envoi se termine tout seul.', ok: 'Range maintenant le papier dans le classeur.', gardee: 'Pas de réseau : elle part dès qu’il revient. Laisse l’app ouverte.', non: e.err }[e.etat], { encours: 'neutre', ok: 'ok', gardee: 'att', non: 'non' }[e.etat]), e.etat === 'gardee' && btn('Envoyer maintenant', function () { envoyerMaintenant(this); }, 'clair')]);
       if (e && e.etat !== 'non') { mettre(corps, duo(btn('Autre photo', function () { delete ENVOYEES[id]; afficher(); }, 'clair', 'plus'), btn(peut('dirCaisse') ? 'Voir la caisse' : 'Accueil', function () { aller(peut('dirCaisse') ? 'caisse/' + reg : 'accueil'); }))); return; }
       mettre(corps, [docs.zone, err, btn('Enregistrer la photo', function () {
