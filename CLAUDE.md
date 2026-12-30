@@ -46,6 +46,11 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 30/12/2026 · **Connexion (SE1, app.js 2026-12-30.1, gestion v14)** : une page ne se connecte que par `LM.connexion(matricule, code)` (jamais `LM.api('terrainConnexion')`) : elle envoie le type d'appareil et
+  ouvre la case du code reçu dans Telegram pour la Direction. Code valable : `LM.codeValable` (4 chiffres équipe, 6 Direction). Plus de « Voir le code » : un code n'est montré qu'à sa création.
+  - Écran `#securite` de `gestion.html` (Argent > À approuver > Réglages) : téléphones de chacun, retrait, nouveau code, codes de secours. Il parle au Pointage (`pointage(...)` = `LM.api`), pas à Gestion.
+  - Un code affiché une seule fois ne doit jamais être effacé par un écran qui se redessine : zone à part (`moi`), dessinée une fois.
+
 - 29/12/2026 · **App Gestion v13, notification dans l'app** : `pastille()` (chiffre rouge sur « Accueil », bons de la personne sans photo) se redessine à chaque `garder('accueil', …)` ; `rappelPhotos()`
   (message en haut, une fois par jour et par personne, bons d'avant aujourd'hui) seulement après une réponse fraîche, et jamais par-dessus un formulaire (liste d'écrans dans la fonction). Une autre notification
   passe par ces deux fonctions, pas par un nouveau bandeau. L'app fermée ne sonne pas : c'est Telegram qui prévient. Un changement ici = refaire la page 5 du guide de la caisse.
