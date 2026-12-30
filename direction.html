@@ -36,7 +36,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <h2>Connexion</h2>
     <p class="doux">Une seule fois sur ce téléphone. Même matricule et même code que pour le pointage.</p>
     <label for="cMat">Matricule</label><div class="mat"><span>LM</span><input id="cMat" inputmode="numeric" maxlength="3" placeholder="002" autocomplete="off"></div>
-    <label for="cPin">Code secret</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="4">
+    <label for="cPin">Code secret</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="6">
     <button class="btn" id="btnCnx"><i class="ti ti-login-2" aria-hidden="true"></i>Se connecter</button>
     <div class="msg" id="mCnx"></div>
   </section>
@@ -486,7 +486,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="msg" id="mCorr"></div>
   </div>
 </div>
-<script src="assets/app.js?v=36"></script>
+<script src="assets/app.js?v=37"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil';
@@ -1020,7 +1020,6 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     }
     code.dataset.m = p.matricule;
     if (p.bloque) bouton('Débloquer', 'lock-open', '', 'debloquer');
-    bouton('Voir le code', 'eye', '', 'voirCode');
     bouton('Nouveau code', 'key', '', 'nouveauCode', 'Confirmer : nouveau code ?');
     if (p.telephoneApp) bouton('Oublier le téléphone', 'device-mobile', '', 'oublierTelephone', 'Confirmer ?');
     if (p.role === 'DIRECTION' && p.carte) { var pc = el('a', '', 'btn petit clair'); pc.href = 'contact/#' + p.carte; pc.target = '_blank'; pc.rel = 'noopener'; pc.appendChild(LM.icone('address-book')); pc.appendChild(document.createTextNode('Page contact')); b.appendChild(pc); }
@@ -2617,9 +2616,9 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   });
   $('btnCnx').addEventListener('click', function () {
     var m = $('cMat').value.replace(/\D/g, ''), p = $('cPin').value.replace(/\D/g, '');
-    if (!m || p.length !== 4) return msg($('mCnx'), 'Matricule et code à 4 chiffres.', 'err');
+    if (!m || !LM.codeValable(p)) return msg($('mCnx'), 'Matricule, et code à 4 ou 6 chiffres.', 'err');
     $('btnCnx').disabled = true;
-    LM.api('terrainConnexion', m, p).then(function (r) {
+    LM.connexion(m, p).then(function (r) {
       $('btnCnx').disabled = false;
       if (!r.ok) return msg($('mCnx'), r.msg, 'err');
       LM.garder(CLE, r.appareil); $('chargement').classList.remove('hidden'); $('connexion').classList.add('hidden'); charger();

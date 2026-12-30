@@ -38,7 +38,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <label for="mat">Votre matricule</label>
     <div class="mat"><span>LM</span><input id="mat" inputmode="numeric" maxlength="3" placeholder="012" autocomplete="off"></div>
     <label for="pin">Votre code secret</label>
-    <input id="pin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <input id="pin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
     <button class="btn" id="btnConnexion"><i class="ti ti-login-2" aria-hidden="true"></i>Valider</button>
     <div class="msg" id="msgConnexion"></div>
   </section>
@@ -91,9 +91,9 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     <div class="carte"><h2 id="cpNom"></h2><dl class="fiche" id="cpInfos"></dl></div>
     <div class="carte">
       <h2>Changer mon code secret</h2>
-      <label for="cpAncien">Code actuel</label><input id="cpAncien" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-      <label for="cpNouveau">Nouveau code (4 chiffres)</label><input id="cpNouveau" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-      <label for="cpNouveau2">Nouveau code, encore une fois</label><input id="cpNouveau2" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label for="cpAncien">Code actuel</label><input id="cpAncien" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      <label for="cpNouveau">Nouveau code (4 chiffres, 6 pour la Direction)</label><input id="cpNouveau" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      <label for="cpNouveau2">Nouveau code, encore une fois</label><input id="cpNouveau2" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
       <button class="btn" id="cpGo"><i class="ti ti-key" aria-hidden="true"></i>Changer le code</button>
       <div class="msg" id="mCp"></div>
     </div>
@@ -106,7 +106,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=36"></script>
+<script src="assets/app.js?v=37"></script>
 <script>
 (function () {
   var $ = LM.$, el = LM.el, CLE = 'lamano_appareil', FILE = 'lamano_file';
@@ -399,9 +399,9 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
   $('btnConnexion').addEventListener('click', function () {
     var m = $('mat').value.replace(/\D/g, ''), p = $('pin').value.replace(/\D/g, '');
     if (!m) return LM.msg($('msgConnexion'), 'Tapez votre matricule (les chiffres après LM).', 'err');
-    if (p.length !== 4) return LM.msg($('msgConnexion'), 'Le code secret a 4 chiffres.', 'err');
+    if (!LM.codeValable(p)) return LM.msg($('msgConnexion'), 'Le code secret a 4 chiffres (6 pour la Direction).', 'err');
     $('btnConnexion').disabled = true; LM.msg($('msgConnexion'), 'Vérification…', 'info');
-    LM.api('terrainConnexion', m, p).then(function (r) {
+    LM.connexion(m, p).then(function (r) {
       $('btnConnexion').disabled = false;
       if (!r.ok) { $('pin').value = ''; return LM.msg($('msgConnexion'), r.msg, 'err'); }
       LM.garder(CLE, r.appareil); charger();

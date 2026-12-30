@@ -58,7 +58,7 @@
     <div class="carte">
       <h2 id="codeTitre">Arrivée</h2>
       <label for="cMat">Matricule</label><div class="mat"><span>LM</span><input id="cMat" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="008"></div>
-      <label for="cPin">Code secret</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label for="cPin">Code secret</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
       <button class="btn" id="okCode">Continuer</button>
       <div class="msg" id="msgCode"></div>
     </div>
@@ -85,7 +85,7 @@
   </section>
 </main>
 <script src="assets/jsQR.js"></script>
-<script src="assets/app.js?v=36"></script>
+<script src="assets/app.js?v=37"></script>
 <script>
 (function () {
   var $ = LM.$, CLE = 'lamano_borne';
@@ -184,7 +184,7 @@
 
   $('okCode').addEventListener('click', function () {
     var m = $('cMat').value.replace(/\D/g, ''), p = $('cPin').value.replace(/\D/g, '');
-    if (!m || p.length !== 4) return LM.msg($('msgCode'), 'Matricule et code à 4 chiffres.', 'err');
+    if (!m || !LM.codeValable(p)) return LM.msg($('msgCode'), 'Matricule, et code à 4 ou 6 chiffres.', 'err');
     identifier({ matricule: m, pin: p });
   });
 
