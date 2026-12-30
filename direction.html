@@ -1020,6 +1020,7 @@ if (/Android/i.test(navigator.userAgent)) { var mv = document.querySelector('met
     }
     code.dataset.m = p.matricule;
     if (p.bloque) bouton('Débloquer', 'lock-open', '', 'debloquer');
+    if (p.role !== 'DIRECTION' && p.role !== 'RESPONSABLE_SITE') bouton('Voir le code', 'eye', '', 'voirCode');
     bouton('Nouveau code', 'key', '', 'nouveauCode', 'Confirmer : nouveau code ?');
     if (p.telephoneApp) bouton('Oublier le téléphone', 'device-mobile', '', 'oublierTelephone', 'Confirmer ?');
     if (p.role === 'DIRECTION' && p.carte) { var pc = el('a', '', 'btn petit clair'); pc.href = 'contact/#' + p.carte; pc.target = '_blank'; pc.rel = 'noopener'; pc.appendChild(LM.icone('address-book')); pc.appendChild(document.createTextNode('Page contact')); b.appendChild(pc); }

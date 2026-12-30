@@ -47,7 +47,7 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 ## Leçons
 
 - 30/12/2026 · **Connexion (SE1, app.js 2026-12-30.1, gestion v14)** : une page ne se connecte que par `LM.connexion(matricule, code)` (jamais `LM.api('terrainConnexion')`) : elle envoie le type d'appareil et
-  ouvre la case du code reçu dans Telegram pour la Direction. Code valable : `LM.codeValable` (4 chiffres équipe, 6 Direction). Plus de « Voir le code » : un code n'est montré qu'à sa création.
+  ouvre la case du code reçu dans Telegram pour la Direction. Code valable : `LM.codeValable` (4 chiffres équipe, 6 Direction). « Voir le code » : pour l'équipe seulement (Boris, Alan, Sakinah ; décision d'Alan le 30/12), jamais pour la Direction ni un responsable.
   - Écran `#securite` de `gestion.html` (Argent > À approuver > Réglages) : téléphones de chacun, retrait, nouveau code, codes de secours. Il parle au Pointage (`pointage(...)` = `LM.api`), pas à Gestion.
   - Un code affiché une seule fois ne doit jamais être effacé par un écran qui se redessine : zone à part (`moi`), dessinée une fois.
 
