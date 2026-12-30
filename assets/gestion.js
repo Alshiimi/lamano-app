@@ -519,7 +519,7 @@
   /* ================= 3. à approuver ================= */
   ECRANS.approuver = { menu: 'approuver', droit: 'dirApprobations', f: function (z) {
     var file = h('div', { class: 'g-pile' }), l = h('div', { class: 'g-pile' }, attente());
-    mettre(z, [rang(h('h1', {}, 'À approuver'), !U.associe && h('button', { type: 'button', class: 'lien', onclick: function () { aller('demandes'); } }, 'Mes demandes')), l, file, h('h2', {}, 'Caisse'), duo(btn('Voir la caisse', function () { aller('caisse'); }, 'clair', 'wallet'), btn('Noter une dépense', function () { aller('demander'); }, 'clair', 'cash')), U.associe && h('h2', {}, 'Réglages'), U.associe && btn('Limites d’approbation', function () { aller('limites'); }, 'clair', 'lock'), peut('dirMatieresAcces') && btn('Qui peut commander au prix matières', function () { aller('acces'); }, 'clair', 'users')]); carteFile(file);
+    mettre(z, [rang(h('h1', {}, 'À approuver'), !U.associe && h('button', { type: 'button', class: 'lien', onclick: function () { aller('demandes'); } }, 'Mes demandes')), l, file, h('h2', {}, 'Caisse'), duo(btn('Voir la caisse', function () { aller('caisse'); }, 'clair', 'wallet'), btn('Noter une dépense', function () { aller('demander'); }, 'clair', 'cash')), (U.associe || role('DIRECTION')) && h('h2', {}, 'Réglages'), (U.associe || role('DIRECTION')) && btn('Sécurité', function () { aller('securite'); }, 'clair', 'lock'), U.associe && btn('Limites d’approbation', function () { aller('limites'); }, 'clair', 'calc'),  peut('dirMatieresAcces') && btn('Qui peut commander au prix matières', function () { aller('acces'); }, 'clair', 'users')]); carteFile(file);
     suivre('approuver', function (A) {
       vider(l);
       var tout = A.bons.map(function (b) { return { b: b }; }).concat(A.remises.map(function (r) { return { r: r }; }), (A.matieres || []).map(function (m) { return { m: m }; }));
@@ -1072,12 +1072,61 @@
     });
   } };
 
+  /* ================= sécurité : téléphones, codes (SE1, 30/12). Parle au Pointage (LM.api), qui garde les comptes ================= */
+  function pointage(a) { return LM.api.apply(null, [a, LM.lire(CLE)].concat([].slice.call(arguments, 1))).catch(function (e) { throw new Error(LM.erreurTexte(e)); }); }
+  ECRANS.securite = { menu: 'approuver', droit: 'dirApprobations', f: function (z) {
+    var l = h('div', { class: 'g-pile' }, attente()), moi = h('div', { class: 'g-pile' }), v = VUE, ouvert = ''; // « moi » n'est dessiné qu'une fois : des codes de secours affichés ne disparaissent pas
+    mettre(z, [retour('À approuver', 'approuver'), h('h1', {}, 'Sécurité'), l, moi]);
+    if (ESSAI) { vider(l); mettre(l, doux('Pas disponible quand tu essaies comme quelqu’un d’autre.')); return; }
+    function agir(b, p, action, tel, fait) { occupe(b, '…', pointage('dirPersonnelAction', SITE, p.matricule, action, tel)).then(function (r) { fait(r); }, function (e) { toast(e.message); }); }
+    function personne(p, R) {
+      var n = p.tels.length, vu = p.tels.map(function (x) { return x.vu; }).sort().pop(), zone = h('div', { class: 'g-carte' }), res = h('div', {});
+      var tete = h('button', { type: 'button', class: 'g-lig', style: 'padding:0;min-height:44px', 'aria-expanded': ouvert === p.matricule ? 'true' : 'false', onclick: function () { ouvert = ouvert === p.matricule ? '' : p.matricule; dessiner(R); } },
+        h('span', {}, h('b', {}, p.nom), h('div', { class: 'g-doux' }, n ? n + (n > 1 ? ' appareils' : ' appareil') + (vu ? ', vu ' + quand(vu).toLowerCase() : '') : 'Aucun téléphone connecté')), p.bloque ? tag('Bloqué', 'non') : ic('chev', 18));
+      mettre(zone, tete); if (ouvert !== p.matricule) return zone;
+      p.tels.forEach(function (x) {
+        var b = p.gerer && !x.ici && btn('Retirer', function () { if (confirm('Retirer cet appareil ? Il faudra se reconnecter dessus.')) agir(b, p, 'retirerTelephone', x.id, function () { toast('Appareil retiré.'); charge(); }); }, 'clair court', null, { style: 'flex:none' });
+        mettre(zone, rang(h('span', {}, x.type || 'Appareil', h('div', { class: 'g-doux' }, [x.ici ? 'Celui-ci' : '', x.ajoute ? 'ajouté ' + quand(x.ajoute).toLowerCase() : '', x.vu ? 'vu ' + quand(x.vu).toLowerCase() : ''].filter(Boolean).join(', '))), b || (x.ici && tag('Ici', 'ok')), 'g-trait'));
+      });
+      if (!p.gerer) return zone;
+      var tous = n > 0 && btn('Déconnecter tous les téléphones', function () {
+        if (!confirm(p.moi ? 'Déconnecter tous TES appareils, celui-ci compris ?' : 'Déconnecter tous les téléphones de ' + p.nom + ' ?')) return;
+        agir(tous, p, 'oublierTelephone', '', function () { toast('Tout est déconnecté.'); if (p.moi) { LM.garder(CLE, ''); U = null; demarrer(); } else charge(); });
+      }, 'rouge');
+      var code = !p.moi && btn('Donner un nouveau code', function () {
+        if (!confirm('Nouveau code pour ' + p.nom + ' ? L’ancien ne marchera plus.')) return;
+        agir(code, p, 'nouveauCode', '', function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Nouveau code : ' + r.pin, h('span', {}, 'À donner de vive voix. Il ne sera plus jamais affiché.'))); });
+      }, 'clair');
+      var deb = p.bloque && btn('Débloquer', function () { agir(deb, p, 'debloquer', '', function () { toast(p.nom + ' peut réessayer.'); charge(); }); }, 'clair');
+      mettre(zone, [res, deb, code, tous]); return zone;
+    }
+    function monCompte(R) {
+      var a = h('input', { type: 'password', class: 'pin', inputmode: 'numeric', maxlength: 6, autocomplete: 'off' }), n1 = a.cloneNode(), n2 = a.cloneNode(), err = erreurZone(), res = h('div', {});
+      var b = btn('Changer mon code', function () {
+        err.textContent = ''; if (n1.value !== n2.value) { err.textContent = 'Les deux nouveaux codes ne sont pas pareils.'; return; }
+        occupe(b, 'Envoi…', pointage('monCode', a.value, n1.value)).then(function () { a.value = n1.value = n2.value = ''; toast('Code changé.'); }, function (e) { err.textContent = e.message; });
+      });
+      var s = btn(R.secours ? 'Refaire mes codes de secours' : 'Créer mes codes de secours', function () {
+        if (R.secours && !confirm('Les anciens codes de secours ne marcheront plus. Continuer ?')) return;
+        occupe(s, 'Création…', pointage('mesCodesSecours')).then(function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Recopie ou imprime ces 8 codes maintenant', h('span', {}, 'Ils ne seront plus jamais affichés. Chacun marche une seule fois.'), h('span', { style: 'font:600 20px/1.7 var(--serif);font-variant-numeric:tabular-nums;column-count:2;margin-top:8px' }, r.codes.map(function (c) { return h('div', {}, c.slice(0, 4) + ' ' + c.slice(4)); })))); }, function (e) { toast(e.message); });
+      }, 'clair');
+      return [h('h2', {}, 'Mon compte'), h('details', { class: 'g-plus' }, h('summary', {}, 'Changer mon code secret'), champ('Code actuel', a), champ('Nouveau code (' + R.longueur + ' chiffres)', n1), champ('Nouveau code, encore une fois', n2), err, b),
+        carte(h('b', {}, 'Codes de secours'), doux('Pour connecter un nouveau téléphone quand Telegram ne marche pas. ' + (R.secours ? 'Il en reste ' + R.secours + '.' : 'Tu n’en as pas encore.')), s, res)];
+    }
+    function dessiner(R) {
+      vider(l); var d = R.personnes.filter(function (p) { return p.responsable; }), e = R.personnes.filter(function (p) { return !p.responsable; });
+      mettre(l, [doux('Un téléphone jamais utilisé pendant 30 jours (Direction) ou 90 jours (équipe) se déconnecte seul.'), h('h2', {}, R.associe ? 'Direction' : 'Mes appareils'), d.map(function (p) { return personne(p, R); }), e.length && h('h2', {}, 'Équipe'), e.map(function (p) { return personne(p, R); })]); if (!moi.firstChild) mettre(moi, monCompte(R));
+    }
+    function charge() { pointage('dirTelephones', SITE).then(function (R) { if (v === VUE) dessiner(R); }, function (e) { if (v !== VUE) return; vider(l); mettre(l, carte(e.message, btn('Réessayer', afficher, 'clair'))); }); }
+    charge();
+  } };
+
   /* ================= ouverture ================= */
   function connexion() {
-    var z = vider($('vue')), m = texte({ inputmode: 'numeric', maxlength: 3, placeholder: '005' }), p = h('input', { type: 'password', class: 'pin', inputmode: 'numeric', maxlength: 4 }), err = erreurZone();
+    var z = vider($('vue')), m = texte({ inputmode: 'numeric', maxlength: 3, placeholder: '005' }), p = h('input', { type: 'password', class: 'pin', inputmode: 'numeric', maxlength: 6 }), err = erreurZone();
     var b = btn('Se connecter', function () {
-      var mat = m.value.replace(/\D/g, ''), code = p.value.replace(/\D/g, ''); if (!mat || code.length !== 4) { err.textContent = 'Matricule et code à 4 chiffres.'; return; }
-      err.textContent = ''; occupe(b, 'Connexion…', LM.api('terrainConnexion', mat, code)).then(function (r) { if (!r.ok) { err.textContent = r.msg; return; } LM.garder(CLE, r.appareil); demarrer(); }, function (e) { err.textContent = LM.erreurTexte(e); });
+      var mat = m.value.replace(/\D/g, ''), code = p.value.replace(/\D/g, ''); if (!mat || !LM.codeValable(code)) { err.textContent = 'Matricule, et code à 4 ou 6 chiffres.'; return; }
+      err.textContent = ''; occupe(b, 'Connexion…', LM.connexion(mat, code)).then(function (r) { if (!r.ok) { err.textContent = r.msg; return; } LM.garder(CLE, r.appareil); demarrer(); }, function (e) { err.textContent = LM.erreurTexte(e); });
     }, 'haut');
     mettre(z, [h('h1', {}, 'Connexion'), doux('Une seule fois sur ce téléphone. Même matricule et même code que pour le pointage.'), champ('Matricule (LM…)', m), champ('Code secret', p), err, b]);
   }

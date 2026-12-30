@@ -1,13 +1,13 @@
 /* LaMano – fonctions communes aux pages de l'app (appel du serveur, stockage, caméra QR) */
 (function () {
-  var VERSION = '2026-12-10.5';   // à changer à chaque mise à jour, en même temps que version.json
+  var VERSION = '2026-12-30.1';   // à changer à chaque mise à jour, en même temps que version.json
   var URL_API = 'https://script.google.com/macros/s/AKfycbzo_GcNMnj7b6nxwlvsta3MBiZt7F3v09b5mHvrapVtUwd1XgoVBX6H5BHBxwj0bfE8/exec';
 
   // Lectures sans effet : si la demande se perd en route (elle n'arrive parfois jamais au serveur Google), on la renvoie
   // une fois, au bout de 20 s, au lieu d'attendre 45 s et d'afficher « pas de réseau ». Les enregistrements ne sont jamais renvoyés.
   var RELIRE = { terrainInit: 1, monEspace: 1, monDocument: 1, bureauEtat: 1, dirInit: 1, dirAccueil: 1, dirStatsShowroom: 1, dirCatalogue: 1, dirHistorique: 1, dirCaisse: 1,
     dirClients: 1, dirCommandes: 1, dirJournee: 1, dirMessages: 1, dirPaie: 1, dirPaieJours: 1, dirPersonnel: 1, dirPrePaie: 1,
-    dirBonPrep: 1, dirChiffragePrep: 1, dirEspaceDe: 1, dirDocumentDe: 1 };
+    dirBonPrep: 1, dirChiffragePrep: 1, dirEspaceDe: 1, dirDocumentDe: 1, dirTelephones: 1 };
 
   // Appelle une fonction du script Pointage. Renvoie une promesse : résultat, ou erreur (message lisible).
   function api(action) {
@@ -269,5 +269,32 @@
     };
   }
 
-  window.LM = { VERSION: VERSION, nouvelleVersion: nouvelleVersion, mettreAJour: mettreAJour, surveillerVersion: surveillerVersion, api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto, travail: travail, choixProjet: choixProjet };
+  /* Connexion (module SE1, 30/12/2026), commune à toutes les pages. Un membre de la Direction ou un responsable confirme un NOUVEAU
+     téléphone avec un code reçu dans Telegram (ou un code de secours). Rend la même réponse que « terrainConnexion » : { ok, appareil } ou { ok: false, msg }. */
+  function typeAppareil() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Ordinateur'; }
+  function codeValable(c) { return /^\d{4}$|^\d{6}$/.test(c); }
+  function connexion(matricule, code) {
+    return api('terrainConnexion', matricule, code, typeAppareil()).then(function (r) { return r.confirmer ? confirmer(r) : r; });
+  }
+  function confirmer(d) {
+    return new Promise(function (ok) {
+      var fond = el('div'), b = el('form'), t = el('h2', 'Confirmer ce téléphone'), p = el('p', d.msg), lab = el('label', 'Code reçu (ou code de secours)'), i = el('input'), m = el('div', '', 'msg'), go = el('button', 'Valider', 'btn'), non = el('button', 'Annuler', 'btn clair');
+      fond.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(31,42,54,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+      b.style.cssText = 'background:#fff;color:#1f2a36;border-radius:16px;padding:20px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto';
+      t.style.margin = p.style.margin = '0'; fond.setAttribute('role', 'dialog'); fond.setAttribute('aria-modal', 'true'); fond.setAttribute('aria-label', 'Confirmer ce téléphone');
+      i.id = 'lmConfirme'; lab.htmlFor = i.id; i.inputMode = 'numeric'; i.maxLength = 8; i.autocomplete = 'one-time-code'; i.style.cssText = 'font-size:26px;text-align:center;letter-spacing:6px;width:100%;box-sizing:border-box';
+      go.type = 'submit'; non.type = 'button'; m.setAttribute('role', 'alert');
+      [go, non].forEach(function (x) { x.style.cssText += ';width:100%;min-height:48px'; }); if (document.body.classList.contains('ge')) { go.className = 'g-btn'; non.className = 'g-btn clair'; }
+      [t, p, lab, i, m, go, non].forEach(function (x) { b.appendChild(x); }); fond.appendChild(b); document.body.appendChild(fond); i.focus();
+      function finir(r) { fond.remove(); ok(r); }
+      non.addEventListener('click', function () { finir({ ok: false, msg: 'Connexion annulée.' }); });
+      b.addEventListener('submit', function (e) {
+        e.preventDefault(); var c = i.value.replace(/\D/g, ''); if (c.length !== 6 && c.length !== 8) return msg(m, 'Le code a 6 chiffres (8 pour un code de secours).', 'err');
+        go.disabled = true; msg(m, 'Vérification…', 'info');
+        api('terrainConfirmer', d.ticket, c).then(function (r) { go.disabled = false; if (r.ok || r.fini) return finir(r); i.value = ''; i.focus(); msg(m, r.msg, 'err'); }, function (x) { go.disabled = false; msg(m, erreurTexte(x), 'err'); });
+      });
+    });
+  }
+
+  window.LM = { connexion: connexion, codeValable: codeValable, VERSION: VERSION, nouvelleVersion: nouvelleVersion, mettreAJour: mettreAJour, surveillerVersion: surveillerVersion, api: api, lire: lire, garder: garder, $: $, msg: msg, el: el, icone: icone, erreurTexte: erreurTexte, horloge: horloge, Scanner: Scanner, lirePhoto: lirePhoto, travail: travail, choixProjet: choixProjet };
 })();
