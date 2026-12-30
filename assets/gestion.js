@@ -1095,10 +1095,13 @@
       }, 'rouge');
       var code = !p.moi && btn('Donner un nouveau code', function () {
         if (!confirm('Nouveau code pour ' + p.nom + ' ? L’ancien ne marchera plus.')) return;
-        agir(code, p, 'nouveauCode', '', function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Nouveau code : ' + r.pin, h('span', {}, 'À donner de vive voix. Il ne sera plus jamais affiché.'))); });
+        agir(code, p, 'nouveauCode', '', function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Nouveau code : ' + r.pin, h('span', {}, 'À donner de vive voix.' + (p.responsable ? ' Il ne sera plus jamais affiché.' : '')))); });
+      }, 'clair');
+      var voir = !p.responsable && btn('Voir le code', function () {
+        agir(voir, p, 'voirCode', '', function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Code de ' + p.nom + ' : ' + r.pin, h('span', {}, 'À donner de vive voix.'))); });
       }, 'clair');
       var deb = p.bloque && btn('Débloquer', function () { agir(deb, p, 'debloquer', '', function () { toast(p.nom + ' peut réessayer.'); charge(); }); }, 'clair');
-      mettre(zone, [res, deb, code, tous]); return zone;
+      mettre(zone, [res, deb, voir, code, tous]); return zone;
     }
     function monCompte(R) {
       var a = h('input', { type: 'password', class: 'pin', inputmode: 'numeric', maxlength: 6, autocomplete: 'off' }), n1 = a.cloneNode(), n2 = a.cloneNode(), err = erreurZone(), res = h('div', {});
