@@ -46,6 +46,10 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
 
 ## Leçons
 
+- 31/12/2026 · **App Gestion v17, écran Sécurité** : « Donner un nouveau code à toute l'équipe » (bandes à découper) et « Cette personne quitte LaMano » (liste de départ, puis fermeture de l'accès).
+  Une impression qui peut dépasser une page : `position: absolute`, jamais `fixed` (coupée à la 1re page) ; vérifier avec un PDF de 30 lignes (`page.pdf`), pas avec une capture d'écran de téléphone.
+  Une nouvelle application donnée à l'équipe (Canva, autre) s'ajoute à la liste `DEPART` de `gestion.js`.
+
 - 30/12/2026 · **Connexion (SE1, app.js 2026-12-30.1, gestion v14)** : une page ne se connecte que par `LM.connexion(matricule, code)` (jamais `LM.api('terrainConnexion')`) : elle envoie le type d'appareil et
   ouvre la case du code reçu dans Telegram pour la Direction. Code valable : `LM.codeValable` (4 chiffres équipe, 6 Direction). « Voir le code » : pour l'équipe seulement (Boris, Alan, Sakinah ; décision d'Alan le 30/12), jamais pour la Direction ni un responsable.
   - Écran `#securite` de `gestion.html` (Argent > À approuver > Réglages) : téléphones de chacun, retrait, nouveau code, codes de secours. Il parle au Pointage (`pointage(...)` = `LM.api`), pas à Gestion.

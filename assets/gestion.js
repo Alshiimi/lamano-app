@@ -1101,7 +1101,29 @@
         agir(voir, p, 'voirCode', '', function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Code de ' + p.nom + ' : ' + r.pin, h('span', {}, 'À donner de vive voix.'))); });
       }, 'clair');
       var deb = p.bloque && btn('Débloquer', function () { agir(deb, p, 'debloquer', '', function () { toast(p.nom + ' peut réessayer.'); charge(); }); }, 'clair');
-      mettre(zone, [res, deb, voir, code, tous]); return zone;
+      var part = !p.moi && h('details', { class: 'g-plus' }, h('summary', {}, 'Cette personne quitte LaMano'), depart(p));
+      mettre(zone, [res, deb, voir, code, tous, part]); return zone;
+    }
+    // Départ : la liste à suivre ; l'accès à l'app se ferme ici d'un coup, le reste se fait à la main.
+    var DEPART = [['Avant le dernier jour', ['Dernière fiche de paie validée et payée, solde de tout compte signé', 'Badge, clés, téléphone, machines et outils rendus', 'Fichiers et contacts clients remis à un collègue']],
+      ['Le dernier jour', ['Telegram : retirer la personne de chaque groupe', 'WhatsApp : la retirer des groupes, reprendre le numéro LaMano', 'Mail @lamano.africa : suspendre le compte, envoyer ses mails à un collègue', 'Drive : la retirer de chaque dossier et drive partagé', 'Odoo, Instagram, Canva : fermer son accès']],
+      ['La semaine d’après', ['Mots de passe partagés qu’elle connaissait : les changer', 'Drive et Telegram : vérifier qu’il ne reste rien à son nom']]];
+    function depart(p) {
+      var b = btn('Fermer son accès à l’app', function () {
+        if (!confirm('Fermer l’accès de ' + p.nom + ' ? Code, téléphones et badge ne marcheront plus, et la personne sort de la paie des mois suivants. À faire seulement quand sa dernière paie est validée.')) return;
+        agir(b, p, 'depart', '', function () { toast('Accès fermé.'); charge(); });
+      }, 'rouge');
+      return [DEPART.map(function (d) { return [h('b', { style: 'display:block;margin-top:12px' }, d[0]), d[1].map(function (x) { return h('label', { class: 'g-coche' }, h('input', { type: 'checkbox' }), h('span', {}, x)); })]; }), doux('Les coches ne sont pas gardées. Quand tout est fait :'), b];
+    }
+    function codesEquipe() { // tous les codes de l'équipe changés d'un coup, imprimés en bandes à découper
+      var res = h('div', { class: 'g-impr' }), b = btn('Donner un nouveau code à toute l’équipe', function () {
+        if (!confirm('Changer le code de toute l’équipe ? Les anciens ne marcheront plus. Les téléphones déjà connectés le restent.')) return;
+        occupe(b, 'Création…', pointage('dirNouveauxCodes', SITE)).then(function (r) {
+          vider(res); mettre(res, btn('Imprimer les bandes', function () { window.print(); }, ''));
+          r.codes.forEach(function (c) { mettre(res, h('div', { class: 'g-bande' }, h('span', {}, h('b', {}, c.nom), h('div', { class: 'g-doux' }, c.matricule + ' · Garde ce code pour toi. Il sert seulement à connecter un nouveau téléphone.')), h('b', { class: 'g-code' }, c.code))); });
+        }, function (e) { toast(e.message); });
+      }, 'clair');
+      return carte(h('b', {}, 'Codes de l’équipe'), doux('Une bande par personne, à découper et à donner en main propre. Personne n’est déconnecté.'), b, res);
     }
     function monCompte(R) {
       var a = h('input', { type: 'password', class: 'pin', inputmode: 'numeric', maxlength: 6, autocomplete: 'off' }), n1 = a.cloneNode(), n2 = a.cloneNode(), err = erreurZone(), res = h('div', {});
@@ -1128,7 +1150,7 @@
     }
     function dessiner(R) {
       vider(l); var d = R.personnes.filter(function (p) { return p.responsable; }), e = R.personnes.filter(function (p) { return !p.responsable; });
-      mettre(l, [doux('Un téléphone jamais utilisé pendant 30 jours (Direction) ou 90 jours (équipe) se déconnecte seul.'), h('h2', {}, R.associe ? 'Direction' : 'Mes appareils'), d.map(function (p) { return personne(p, R); }), e.length && h('h2', {}, 'Équipe'), e.map(function (p) { return personne(p, R); })]); if (!moi.firstChild) mettre(moi, monCompte(R));
+      mettre(l, [doux('Un téléphone jamais utilisé pendant 30 jours (Direction) ou 90 jours (équipe) se déconnecte seul.'), h('h2', {}, R.associe ? 'Direction' : 'Mes appareils'), d.map(function (p) { return personne(p, R); }), e.length > 0 && h('h2', {}, 'Équipe'), e.map(function (p) { return personne(p, R); })]); if (!moi.firstChild) mettre(moi, [e.length > 0 && codesEquipe(), monCompte(R)]);
     }
     function charge() { pointage('dirTelephones', SITE).then(function (R) { if (v === VUE) dessiner(R); }, function (e) { if (v !== VUE) return; vider(l); mettre(l, carte(e.message, btn('Réessayer', afficher, 'clair'))); }); }
     charge();

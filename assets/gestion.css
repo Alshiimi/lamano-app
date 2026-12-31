@@ -86,3 +86,8 @@ body.ge .g-tel select { padding-left: 10px; }
 .g-notif .g-svg { color: var(--bois-fonce); }
 body.ge .espaces .pastille { font-size: 12px; min-width: 20px; padding: 1px 5px; line-height: 18px; text-align: center; }
 @media print { body:has(.g-impr:not(:empty)) * { visibility: hidden } .g-impr, .g-impr * { visibility: visible !important } .g-impr { position: fixed; left: 24px; top: 24px } .g-impr button { display: none } }
+.g-coche { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; min-height: 40px; font-weight: 400 }
+.g-coche input { width: 20px; height: 20px; flex: none; margin: 1px 0 0 }
+.g-bande { display: flex; justify-content: space-between; text-align: left; break-inside: avoid; align-items: center; gap: 16px; padding: 12px 4px; border-bottom: 1px dashed currentColor }
+.g-code { font: 600 26px/1.2 ui-monospace, monospace; letter-spacing: 3px }
+@media print { .g-impr:has(.g-bande) { position: absolute; left: 0; top: 0; width: 100%; background: #fff } .g-bande { padding: 14px 4px } .g-bande > span { flex: 1 } }
