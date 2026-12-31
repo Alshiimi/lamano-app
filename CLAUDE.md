@@ -51,6 +51,10 @@ projet LaMano. Une règle devenue fausse est corrigée ou supprimée. Dire à Al
   - Écran `#securite` de `gestion.html` (Argent > À approuver > Réglages) : téléphones de chacun, retrait, nouveau code, codes de secours. Il parle au Pointage (`pointage(...)` = `LM.api`), pas à Gestion.
   - Un code affiché une seule fois ne doit jamais être effacé par un écran qui se redessine : zone à part (`moi`), dessinée une fois.
 
+- 31/12/2026 · **App Gestion v16, « Copies hors de Google »** (écran Sécurité, Alan seul : `R.copie` n'est envoyé qu'à lui) : la clé s'affiche après son code. Impression : seule la zone `.g-impr` sort sur le papier
+  (règle `@media print` de gestion.css) ; mettre cette classe sur toute autre zone à imprimer, une seule à la fois par écran.
+- Essai local d'un écran : la réponse simulée du script a la forme `{ ok: true, r: … }` et `gestionInit` doit contenir `droits` et `roles`.
+
 - 29/12/2026 · **App Gestion v13, notification dans l'app** : `pastille()` (chiffre rouge sur « Accueil », bons de la personne sans photo) se redessine à chaque `garder('accueil', …)` ; `rappelPhotos()`
   (message en haut, une fois par jour et par personne, bons d'avant aujourd'hui) seulement après une réponse fraîche, et jamais par-dessus un formulaire (liste d'écrans dans la fonction). Une autre notification
   passe par ces deux fonctions, pas par un nouveau bandeau. L'app fermée ne sonne pas : c'est Telegram qui prévient. Un changement ici = refaire la page 5 du guide de la caisse.
