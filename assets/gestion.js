@@ -1114,7 +1114,17 @@
         occupe(s, 'Création…', pointage('mesCodesSecours')).then(function (r) { vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Recopie ou imprime ces 8 codes maintenant', h('span', {}, 'Ils ne seront plus jamais affichés. Chacun marche une seule fois.'), h('span', { style: 'font:600 20px/1.7 var(--serif);font-variant-numeric:tabular-nums;column-count:2;margin-top:8px' }, r.codes.map(function (c) { return h('div', {}, c.slice(0, 4) + ' ' + c.slice(4)); })))); }, function (e) { toast(e.message); });
       }, 'clair');
       return [h('h2', {}, 'Mon compte'), h('details', { class: 'g-plus' }, h('summary', {}, 'Changer mon code secret'), champ('Code actuel', a), champ('Nouveau code (' + R.longueur + ' chiffres)', n1), champ('Nouveau code, encore une fois', n2), err, b),
-        carte(h('b', {}, 'Codes de secours'), doux('Pour connecter un nouveau téléphone quand Telegram ne marche pas. ' + (R.secours ? 'Il en reste ' + R.secours + '.' : 'Tu n’en as pas encore.')), s, res)];
+        carte(h('b', {}, 'Codes de secours'), doux('Pour connecter un nouveau téléphone quand Telegram ne marche pas. ' + (R.secours ? 'Il en reste ' + R.secours + '.' : 'Tu n’en as pas encore.')), s, res), R.copie && copies(R.copie)];
+    }
+    function copies(c) { // Alan seul : la clé qui ouvre les copies chiffrées déposées hors de Google
+      var code = h('input', { type: 'password', class: 'pin', inputmode: 'numeric', maxlength: 6, autocomplete: 'off' }), err = erreurZone(), res = h('div', { class: 'g-impr' });
+      var b = btn('Afficher la clé', function () {
+        err.textContent = ''; occupe(b, 'Vérification…', pointage('cleCopie', code.value)).then(function (r) {
+          code.value = ''; vider(res); mettre(res, h('div', { class: 'g-info g-bleu' }, 'Clé des copies LaMano', h('span', { style: 'font:600 20px/1.7 ui-monospace,monospace' }, r.cle), h('span', {}, 'Imprime-la ou recopie-la sur papier, en deux exemplaires. Sans elle, les copies ne s’ouvrent pas.')));
+          mettre(res, btn('Imprimer', function () { window.print(); }, 'clair', null, { class: 'g-btn clair sans-impr' }));
+        }, function (e) { err.textContent = e.message; });
+      }, 'clair');
+      return h('details', { class: 'g-plus' }, h('summary', {}, 'Copies hors de Google'), doux('Chaque dimanche, une copie chiffrée des fichiers part dans GitHub. ' + (c.date ? 'Dernière copie complète : ' + quand(c.date).toLowerCase() + '.' : 'Aucune copie complète pour le moment.')), champ('Mon code secret', code), err, b, res);
     }
     function dessiner(R) {
       vider(l); var d = R.personnes.filter(function (p) { return p.responsable; }), e = R.personnes.filter(function (p) { return !p.responsable; });
